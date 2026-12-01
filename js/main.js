@@ -203,6 +203,7 @@
         <span class="tag">${match.player.type}</span>
         <div class="match-name">${match.player.name}</div>
         <p class="sub" style="margin:0">성향 일치도 ${match.similarity}%</p>
+        ${match.player.record ? `<p style="margin:8px 0 0">${esc(match.player.record)}</p>` : ''}
       </div>
       <div class="card"><b>왜 이 선수일까?</b><p id="reason">${esc(L.fallbackMatchReason(state, match))}</p></div>
       <div class="card"><b>나의 캠프 훈련 비율</b>
