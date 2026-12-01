@@ -86,9 +86,12 @@
       <div class="row"><button class="btn ghost small" id="quit">처음으로</button></div>`);
     app.querySelectorAll('[data-stat]').forEach(b => b.onclick = () => minigameScreen(b.dataset.stat));
     if ($('#rest')) $('#rest').onclick = weekReportScreen;
-    $('#quit').onclick = () => { if (confirmQuit()) { clearSave(); startScreen(); } };
+    $('#quit').onclick = () => {
+      const b = $('#quit');
+      if (b.dataset.armed) { clearSave(); startScreen(); return; }
+      b.dataset.armed = '1'; b.textContent = '정말 처음부터? 진행이 지워져요 (한 번 더 누르기)';
+    };
   }
-  function confirmQuit() { return window.confirm ? window.confirm('처음부터 다시 시작할까요? 진행 상황이 지워져요.') : true; }
 
   // ---------- 미니게임 ----------
   function minigameScreen(stat) {

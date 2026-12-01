@@ -13,7 +13,7 @@ body {
   margin: 0; background: var(--bg); color: var(--ink);
   font-family: "Noto Sans KR", system-ui, sans-serif; line-height: 1.5;
 }
-#app { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; }
+#app { max-width: 720px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 h1 { font-size: 30px; font-weight: 900; margin: 8px 0 4px; }
 h2 { font-size: 22px; margin: 0 0 12px; }
 .sub { color: var(--muted); margin: 0 0 20px; }
@@ -75,3 +75,6 @@ canvas { width: 100%; height: auto; display: block; border-radius: 12px; backgro
   :root:not([data-theme="light"]) .choice.selected, :root:not([data-theme="light"]) .tag { background: #26304d; }
   :root:not([data-theme="light"]) .coach { background: #2b2618; }
 }
+:root[data-theme="dark"] { --bg: #14171f; --card: #1d2230; --ink: #eef0f5; --muted: #9aa3b2; --accent: #7c9cff; --line: #2d3445; }
+:root[data-theme="dark"] .choice.selected, :root[data-theme="dark"] .tag { background: #26304d; }
+:root[data-theme="dark"] .coach { background: #2b2618; }
