@@ -1,0 +1,10 @@
+{
+  "name": "spring-camp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "스프링캠프 야구 육성 웹 게임",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "npx --yes http-server -p 8080 -c-1 ."
+  }
+}

@@ -1,0 +1,219 @@
+// 화면 흐름: 시작 → 캠프(훈련 선택) → 미니게임 → ... → 주간 리포트 → ... → 개막전 → 결과
+(function () {
+  const { STATS, POSITIONS } = GameData;
+  const L = GameLogic;
+  const app = document.getElementById('app');
+  const SAVE_KEY = 'spring-camp-save';
+  let state = null;
+  let current = null; // 실행 중인 미니게임
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
+  function load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
+  function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+  function stopGame() { if (current) { current.stop(); current = null; } }
+  function render(html) { stopGame(); app.innerHTML = html; window.scrollTo(0, 0); }
+  const $ = sel => app.querySelector(sel);
+
+  // ---------- 시작 ----------
+  function startScreen() {
+    const saved = load();
+    render(`
+      <h1>⚾ 스프링캠프</h1>
+      <p class="sub">4주간의 전지훈련. 매일 훈련하고, 개막전에서 증명하라!</p>
+      ${saved && !L.isCampOver(saved) ? `<div class="card"><b>이어하기</b><p class="sub" style="margin:4px 0 10px">${esc(saved.name)} · ${POSITIONS[saved.position].name} · ${L.weekOf(saved.day)}주차</p>
+        <button class="btn" id="resume">이어서 하기</button></div>` : ''}
+      <div class="card">
+        <label for="name">선수 이름</label>
+        <input type="text" id="name" maxlength="10" placeholder="예: 이주하">
+        <label>포지션</label>
+        <div class="grid" style="margin-top:6px">
+          ${Object.entries(POSITIONS).map(([k, p]) => `
+            <button class="choice" data-pos="${k}"><b>${p.name}</b>
+            <span>${p.stats.map(s => STATS[s].training).join(' · ')}</span></button>`).join('')}
+        </div>
+        <div class="row"><button class="btn orange" id="go" disabled>캠프 출발!</button></div>
+      </div>`);
+    let pos = null;
+    app.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+      app.querySelectorAll('.choice').forEach(x => x.classList.remove('selected'));
+      b.classList.add('selected'); pos = b.dataset.pos; $('#go').disabled = false;
+    });
+    $('#go').onclick = () => {
+      state = L.newPlayer($('#name').value.trim() || '신인', pos);
+      save(); campScreen();
+    };
+    if ($('#resume')) $('#resume').onclick = () => { state = saved; campScreen(); };
+  }
+
+  // ---------- 캠프 ----------
+  function statBlock(s) {
+    const lv = state.levels[s], xp = state.xp[s];
+    const pct = lv >= L.RULES.MAX_LEVEL ? 100 : (xp / L.RULES.XP_PER_LEVEL) * 100;
+    return `<div class="stat"><div class="stat-head"><span>${STATS[s].icon} ${STATS[s].name}</span><span>Lv.${lv}
+      <small style="color:var(--muted)">(${lv >= L.RULES.MAX_LEVEL ? 'MAX' : `경험치 ${xp}/${L.RULES.XP_PER_LEVEL}`})</small></span></div>
+      <div class="bar"><div style="width:${Math.min(100, pct)}%"></div></div></div>`;
+  }
+
+  function campScreen() {
+    if (L.isCampOver(state)) return openingScreen();
+    const week = L.weekOf(state.day), dow = L.dayOfWeek(state.day);
+    const rest = L.isRestDay(state.day);
+    const dots = Array.from({ length: L.TOTAL_DAYS }, (_, i) =>
+      `<i class="${i + 1 < state.day ? 'done' : i + 1 === state.day ? 'today' : ''}"></i>`).join('');
+    const stats = POSITIONS[state.position].stats;
+    render(`
+      <div class="topbar"><h2>${week}주차 · ${L.DAY_NAMES[dow]}요일</h2>
+        <span class="sub" style="margin:0">${esc(state.name)} · ${POSITIONS[state.position].name}</span></div>
+      <div class="week-dots">${dots}</div>
+      <div class="card" style="margin-top:14px">
+        ${stats.map(statBlock).join('')}
+        <div class="stat"><div class="stat-head"><span>😮‍💨 피로도</span><span>${state.fatigue}%</span></div>
+          <div class="bar fatigue"><div style="width:${state.fatigue}%"></div></div>
+          ${state.fatigue >= 40 ? `<small style="color:var(--accent-2)">피로가 쌓여 훈련 효율이 ${state.fatigue >= 70 ? '절반으로' : '조금'} 떨어져요.</small>` : ''}
+        </div>
+      </div>
+      <div class="card">
+        ${rest ? `<h2>🛌 휴식일</h2><p>이번 주 훈련 끝! 푹 쉬고 이번 주 성장을 확인하세요.</p>
+          <button class="btn orange" id="rest">휴식하고 주간 리포트 보기</button>`
+        : `<h2>오늘의 훈련</h2><div class="train-btns">
+          ${stats.map(s => `<button class="btn" data-stat="${s}">${STATS[s].icon} ${STATS[s].training}</button>`).join('')}
+          </div>`}
+      </div>
+      ${state.history.length ? `<div class="card"><b>훈련 기록</b><ol class="log">
+        ${state.history.slice().reverse().map(h => `<li>${L.weekOf(h.day)}주 ${L.DAY_NAMES[L.dayOfWeek(h.day)]} · ${STATS[h.stat].training} · ${h.score}점 · 경험치 +${h.xpGain}</li>`).join('')}
+      </ol></div>` : ''}
+      <div class="row"><button class="btn ghost small" id="quit">처음으로</button></div>`);
+    app.querySelectorAll('[data-stat]').forEach(b => b.onclick = () => minigameScreen(b.dataset.stat));
+    if ($('#rest')) $('#rest').onclick = weekReportScreen;
+    $('#quit').onclick = () => { if (confirmQuit()) { clearSave(); startScreen(); } };
+  }
+  function confirmQuit() { return window.confirm ? window.confirm('처음부터 다시 시작할까요? 진행 상황이 지워져요.') : true; }
+
+  // ---------- 미니게임 ----------
+  function minigameScreen(stat) {
+    const type = STATS[stat].game, level = state.levels[stat];
+    const meta = Minigames.info(type);
+    render(`
+      <div class="topbar"><h2>${STATS[stat].icon} ${meta.title}</h2><span class="tag">Lv.${level}</span></div>
+      <p class="help">${meta.help}</p>
+      <div class="game-wrap">
+        <canvas id="cv" width="${Minigames.W * 2}" height="${Minigames.H * 2}"></canvas>
+        <div class="overlay" id="ov"><div class="big">준비됐나요?</div><button class="btn orange" id="start">훈련 시작</button></div>
+      </div>
+      <div class="row"><button class="btn ghost small" id="back">다른 훈련 고르기</button>
+        <button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (70점 처리)</button></div>`);
+    const cv = $('#cv');
+    const ctx = cv.getContext('2d'); ctx.scale(2, 2);
+    ctx.fillStyle = '#2f7d4a'; ctx.fillRect(0, 0, Minigames.W, Minigames.H);
+    $('#back').onclick = campScreen;
+    $('#skip').onclick = () => finishTraining(stat, 70);
+    $('#start').onclick = () => {
+      $('#ov').remove();
+      $('#back').disabled = true;
+      current = Minigames.run(type, cv, level, score => { current = null; finishTraining(stat, score); });
+    };
+  }
+
+  function finishTraining(stat, score) {
+    const { state: s, result } = L.applyTraining(state, stat, score);
+    state = s; save();
+    const notes = [];
+    if (result.fatigueMult < 1) notes.push(`피로 때문에 효율 ×${result.fatigueMult}`);
+    if (result.repeatMult < 1) notes.push(`같은 훈련 연속이라 효율 ×${result.repeatMult}`);
+    render(`
+      <div class="card" style="text-align:center">
+        <p class="sub" style="margin:0">${STATS[stat].training} 결과</p>
+        <div class="big grade-${result.grade.key}">${result.grade.label}</div>
+        <p style="font-size:20px;margin:4px 0">${result.score}점 · 경험치 <b>+${result.xpGain}</b></p>
+        ${notes.length ? `<p class="sub">${notes.join(' / ')}</p>` : ''}
+        <button class="btn orange" id="next">다음 날로</button>
+      </div>`);
+    $('#next').onclick = campScreen;
+  }
+
+  // ---------- 주간 리포트 ----------
+  async function weekReportScreen() {
+    const before = state;
+    const { state: s, report } = L.restAndLevelUp(state);
+    state = s; save();
+    const stats = POSITIONS[state.position].stats;
+    const fallback = L.fallbackCoach(before, report);
+    render(`
+      <h2>📋 ${report.week}주차 리포트</h2>
+      <div class="card">
+        ${stats.map(st => `<div class="stat-head" style="padding:6px 0"><span>${STATS[st].icon} ${STATS[st].name}</span>
+          <span>Lv.${report.levels[st]} ${report.gains[st] ? `<b style="color:var(--good)">▲${report.gains[st]}</b>` : ''}</span></div>`).join('')}
+        <p class="sub" style="margin:8px 0 0">훈련 ${report.trainings}회 · 퍼펙트 ${report.perfects}회 · 피로 회복 → ${state.fatigue}%</p>
+      </div>
+      <div class="card"><b>🧢 코치 한마디</b><p class="coach" id="coach">${esc(fallback)}</p></div>
+      <button class="btn orange" id="next">${report.week >= L.RULES.WEEKS ? '개막전으로!' : `${report.week + 1}주차 시작`}</button>`);
+    $('#next').onclick = campScreen;
+    const ai = await GameAI.coachFeedback(before, report);
+    if (ai && $('#coach')) $('#coach').textContent = ai;
+  }
+
+  // ---------- 개막전 ----------
+  function openingScreen() {
+    const stats = POSITIONS[state.position].stats;
+    render(`
+      <h1>🏟️ 개막전</h1>
+      <p class="sub">4주간의 스프링캠프가 끝났습니다. 드디어 개막전!</p>
+      <div class="card">${stats.map(statBlock).join('')}</div>
+      <button class="btn orange" id="play">경기 시작</button>`);
+    $('#play').onclick = playGame;
+  }
+
+  async function playGame() {
+    const game = L.simulateOpeningGame(state);
+    state.openingGame = game; save();
+    render(`
+      <h2>📻 문자중계</h2>
+      <div class="card"><ul class="feed" id="feed"></ul></div>
+      <div id="after"></div>`);
+    const ai = await GameAI.commentary(state, game);
+    const lines = Array.isArray(ai) ? ai : (ai ? String(ai).split('\n').filter(Boolean) : L.fallbackCommentary(state, game));
+    const feed = $('#feed');
+    let i = 0;
+    const timer = setInterval(() => {
+      if (!feed.isConnected) return clearInterval(timer);
+      const li = document.createElement('li'); li.textContent = lines[i++]; feed.appendChild(li);
+      if (i >= lines.length) {
+        clearInterval(timer);
+        $('#after').innerHTML = `<div class="card" style="text-align:center">
+          <div class="big">${game.rating.label}</div><p>${L.lineSummary(game)}</p>
+          <button class="btn orange" id="result">나와 닮은 KBO 선수는?</button></div>`;
+        $('#result').onclick = resultScreen;
+      }
+    }, 650);
+  }
+
+  // ---------- 결과: KBO 선수 매칭 ----------
+  async function resultScreen() {
+    const match = L.matchPlayer(state);
+    const [m, sk, st] = match.vector.map(v => Math.round(v * 100));
+    const stats = POSITIONS[state.position].stats;
+    const label = { main: STATS[stats[0]].name, skill: STATS[stats[1]].name, stamina: '체력' };
+    render(`
+      <h2>나와 닮은 KBO 선수</h2>
+      <div class="card" style="text-align:center">
+        <span class="tag">${match.player.type}</span>
+        <div class="match-name">${match.player.name}</div>
+        <p class="sub" style="margin:0">성향 일치도 ${match.similarity}%</p>
+      </div>
+      <div class="card"><b>왜 이 선수일까?</b><p id="reason">${esc(L.fallbackMatchReason(state, match))}</p></div>
+      <div class="card"><b>나의 캠프 훈련 비율</b>
+        ${[[label.main, m], [label.skill, sk], [label.stamina, st]].map(([n, v]) => `
+          <div class="stat"><div class="stat-head"><span>${n}</span><span>${v}%</span></div><div class="bar"><div style="width:${v}%"></div></div></div>`).join('')}
+        <p class="sub" style="margin:8px 0 0">개막전: ${state.openingGame ? L.lineSummary(state.openingGame) : '-'}</p>
+      </div>
+      <button class="btn" id="again">새 선수로 다시 하기</button>`);
+    $('#again').onclick = () => { clearSave(); startScreen(); };
+    const ai = await GameAI.matchReason(state, match);
+    if (ai && $('#reason')) $('#reason').textContent = ai;
+  }
+
+  // 개발·테스트용: 콘솔에서 SpringCamp.debug 사용
+  window.SpringCamp = { get state() { return state; }, set state(v) { state = v; }, campScreen, openingScreen, resultScreen };
+  startScreen();
+})();

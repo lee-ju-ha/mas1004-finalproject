@@ -1,0 +1,77 @@
+:root {
+  --bg: #f4f1ea;
+  --card: #ffffff;
+  --ink: #1d2433;
+  --muted: #6b7280;
+  --accent: #1e3a8a;
+  --accent-2: #d9480f;
+  --good: #2f7d4a;
+  --line: #e2ded4;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Noto Sans KR", system-ui, sans-serif; line-height: 1.5;
+}
+#app { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 30px; font-weight: 900; margin: 8px 0 4px; }
+h2 { font-size: 22px; margin: 0 0 12px; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+.btn {
+  display: inline-block; border: 0; border-radius: 10px; padding: 12px 18px; font: inherit; font-weight: 700;
+  background: var(--accent); color: #fff; cursor: pointer;
+}
+.btn:hover { filter: brightness(1.1); }
+.btn:disabled { opacity: 0.45; cursor: default; filter: none; }
+.btn.ghost { background: transparent; color: var(--accent); border: 2px solid var(--accent); }
+.btn.orange { background: var(--accent-2); }
+.btn.small { padding: 6px 12px; font-size: 14px; }
+.grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.choice { text-align: left; padding: 16px; border: 2px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; cursor: pointer; font: inherit; }
+.choice.selected { border-color: var(--accent); background: #eef2ff; }
+.choice b { display: block; font-size: 18px; }
+.choice span { color: var(--muted); font-size: 13px; }
+input[type=text] { width: 100%; font: inherit; padding: 12px; border: 2px solid var(--line); border-radius: 10px; margin: 6px 0 16px; }
+label { font-weight: 700; }
+
+.topbar { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.week-dots { display: flex; gap: 4px; margin: 8px 0 0; }
+.week-dots i { width: 100%; height: 6px; border-radius: 3px; background: var(--line); }
+.week-dots i.done { background: var(--good); }
+.week-dots i.today { background: var(--accent-2); }
+.stat { margin: 10px 0; }
+.stat-head { display: flex; justify-content: space-between; font-weight: 700; }
+.bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; margin-top: 4px; }
+.bar > div { height: 100%; background: var(--accent); }
+.bar.fatigue > div { background: var(--accent-2); }
+.train-btns { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.train-btns .btn { padding: 16px; font-size: 16px; }
+.log { font-size: 14px; color: var(--muted); max-height: 160px; overflow: auto; margin: 0; padding-left: 18px; }
+
+.game-wrap { position: relative; }
+canvas { width: 100%; height: auto; display: block; border-radius: 12px; background: #2f7d4a; touch-action: none; }
+.help { color: var(--muted); margin: 10px 0; }
+.overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.5); color: #fff; border-radius: 12px; text-align: center; padding: 16px;
+}
+.big { font-size: 40px; font-weight: 900; }
+.grade-perfect { color: #f59f00; }
+.grade-good { color: var(--good); }
+.grade-poor { color: var(--muted); }
+.coach { background: #fff8e6; border-left: 4px solid #f59f00; padding: 12px 14px; border-radius: 8px; }
+.feed { list-style: none; padding: 0; margin: 0; }
+.feed li { padding: 8px 0; border-bottom: 1px dashed var(--line); animation: in .3s ease; }
+@keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.match-name { font-size: 34px; font-weight: 900; color: var(--accent); }
+.tag { display: inline-block; background: #eef2ff; color: var(--accent); border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171f; --card: #1d2230; --ink: #eef0f5; --muted: #9aa3b2; --accent: #7c9cff; --line: #2d3445;
+  }
+  :root:not([data-theme="light"]) .choice.selected, :root:not([data-theme="light"]) .tag { background: #26304d; }
+  :root:not([data-theme="light"]) .coach { background: #2b2618; }
+}

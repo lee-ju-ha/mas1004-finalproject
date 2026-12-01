@@ -1,0 +1,129 @@
+// 실행: npm test  (node --test)
+const test = require('node:test');
+const assert = require('node:assert');
+const L = require('../js/logic.js');
+const { POSITIONS, KBO_PLAYERS } = require('../js/data.js');
+
+function seeded(seed) { // 재현 가능한 랜덤
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
+}
+
+function playCamp(position, pickStat, score = 70) {
+  let st = L.newPlayer('테스트', position);
+  while (!L.isCampOver(st)) {
+    if (L.isRestDay(st.day)) st = L.restAndLevelUp(st).state;
+    else st = L.applyTraining(st, pickStat(st), score).state;
+  }
+  return st;
+}
+
+test('포지션별 훈련 3종', () => {
+  assert.deepStrictEqual(POSITIONS.pitcher.stats, ['velo', 'control', 'stamina']);
+  assert.ok(POSITIONS.infielder.stats.includes('grounder'));
+  assert.ok(POSITIONS.outfielder.stats.includes('flyball'));
+  assert.ok(POSITIONS.catcher.stats.includes('blocking'));
+  for (const p of Object.values(POSITIONS)) assert.strictEqual(p.stats.length, 3);
+});
+
+test('4주 = 28일, 훈련 24일 + 휴식 4일', () => {
+  const st = playCamp('pitcher', () => 'velo');
+  assert.strictEqual(st.history.length, 24);
+  assert.strictEqual(st.weekReports.length, 4);
+  assert.strictEqual(st.day, 29);
+});
+
+test('등급별 경험치', () => {
+  const st = L.newPlayer('a', 'catcher');
+  assert.strictEqual(L.applyTraining(st, 'batting', 90).result.xpGain, 15);
+  assert.strictEqual(L.applyTraining(st, 'batting', 60).result.xpGain, 10);
+  assert.strictEqual(L.applyTraining(st, 'batting', 10).result.xpGain, 6);
+});
+
+test('원래 상태는 바뀌지 않는다', () => {
+  const st = L.newPlayer('a', 'pitcher');
+  L.applyTraining(st, 'velo', 100);
+  assert.strictEqual(st.xp.velo, 0);
+  assert.strictEqual(st.day, 1);
+});
+
+test('휴식일엔 훈련 불가, 훈련일엔 휴식 불가', () => {
+  const st = L.newPlayer('a', 'pitcher');
+  assert.throws(() => L.restAndLevelUp(st));
+  const rest = { ...st, day: 7 };
+  assert.throws(() => L.applyTraining(rest, 'velo', 50));
+});
+
+test('다른 포지션 훈련은 불가', () => {
+  assert.throws(() => L.applyTraining(L.newPlayer('a', 'pitcher'), 'batting', 50));
+});
+
+test('피로가 쌓이면 효율이 떨어지고 휴식으로 회복', () => {
+  let st = L.newPlayer('a', 'infielder');
+  for (let i = 0; i < 6; i++) st = L.applyTraining(st, i % 2 ? 'batting' : 'grounder', 70).state;
+  assert.ok(st.fatigue >= 40, 'fatigue ' + st.fatigue);
+  const before = st.fatigue;
+  st = L.restAndLevelUp(st).state;
+  assert.strictEqual(st.fatigue, Math.max(0, before - L.RULES.REST_RECOVERY));
+});
+
+test('3일 연속 같은 훈련은 효율 감소', () => {
+  let st = L.newPlayer('a', 'outfielder');
+  st = L.applyTraining(st, 'stamina', 60).state;
+  st = L.applyTraining(st, 'stamina', 60).state;
+  assert.strictEqual(L.applyTraining(st, 'stamina', 60).result.repeatMult, 0.8);
+});
+
+test('주간 레벨업과 최대 레벨', () => {
+  const st = playCamp('pitcher', () => 'velo', 100);
+  assert.strictEqual(st.levels.velo, L.RULES.MAX_LEVEL);
+  assert.strictEqual(st.levels.control, 1);
+});
+
+test('개막전 시뮬레이션은 항상 끝나고 결과가 말이 된다', () => {
+  for (const pos of Object.keys(POSITIONS)) {
+    for (let seed = 1; seed <= 200; seed++) {
+      const st = playCamp(pos, s => POSITIONS[pos].stats[s.day % 3], (seed * 7) % 101);
+      const g = L.simulateOpeningGame(st, seeded(seed));
+      assert.ok(g.rating && g.rating.label);
+      if (pos === 'pitcher') { assert.ok(g.line.innings >= 1 && g.line.innings <= 9); assert.ok(g.line.runs >= 0); }
+      else { assert.ok(g.line.hits <= g.line.ab && g.line.ab <= g.line.pa); }
+      const lines = L.fallbackCommentary(st, g);
+      assert.ok(lines.length >= 3);
+      assert.ok(L.lineSummary(g).length > 0);
+    }
+  }
+});
+
+test('능력치가 높을수록 개막전 성적이 좋다 (평균)', () => {
+  const avg = (levels, pos) => {
+    let sum = 0;
+    for (let s = 1; s <= 300; s++) sum += L.simulateOpeningGame({ position: pos, levels }, seeded(s)).rating.score;
+    return sum / 300;
+  };
+  assert.ok(avg({ velo: 9, control: 9, stamina: 9 }, 'pitcher') > avg({ velo: 2, control: 2, stamina: 2 }, 'pitcher'));
+  assert.ok(avg({ batting: 9, grounder: 9, stamina: 9 }, 'infielder') > avg({ batting: 2, grounder: 2, stamina: 2 }, 'infielder'));
+});
+
+test('KBO 선수 매칭: 훈련 성향을 따른다', () => {
+  const power = playCamp('pitcher', () => 'velo');
+  const ctrl = playCamp('pitcher', () => 'control');
+  const pm = L.matchPlayer(power), cm = L.matchPlayer(ctrl);
+  assert.ok(pm.player.profile[0] > pm.player.profile[1], pm.player.name);
+  assert.ok(cm.player.profile[1] > cm.player.profile[0], cm.player.name);
+  assert.ok(L.fallbackMatchReason(power, pm).includes(pm.player.name));
+});
+
+test('모든 선수 성향 벡터의 합은 1', () => {
+  for (const list of Object.values(KBO_PLAYERS)) for (const p of list) {
+    assert.ok(Math.abs(p.profile.reduce((a, b) => a + b, 0) - 1) < 1e-9, p.name);
+  }
+});
+
+test('코치 피드백 기본 문장', () => {
+  let st = L.newPlayer('a', 'catcher');
+  for (let i = 0; i < 6; i++) st = L.applyTraining(st, 'batting', 90).state;
+  const { report } = L.restAndLevelUp(st);
+  const msg = L.fallbackCoach(st, report);
+  assert.ok(msg.includes('블로킹 훈련'), msg);
+});
