@@ -128,7 +128,7 @@
       <div class="card" style="text-align:center">
         <p class="sub" style="margin:0">${STATS[stat].training} 결과</p>
         <div class="big">${result.score}<small style="font-size:20px;color:var(--muted)"> / 50점</small></div>
-        <p style="font-size:20px;margin:4px 0">경험치 <b>+${result.xpGain}</b> <small style="color:var(--muted)">(${result.score} ÷ 5${result.xpGain !== result.baseXp ? ` = ${result.baseXp}, 보정 후 ${result.xpGain}` : ''})</small></p>
+        <p style="font-size:20px;margin:4px 0">경험치 <b>+${result.xpGain}</b></p>
         ${notes.length ? `<p class="sub">${notes.join(' / ')}</p>` : ''}
         <button class="btn orange" id="next">다음 날로</button>
       </div>`);
