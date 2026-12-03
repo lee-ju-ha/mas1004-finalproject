@@ -1,6 +1,8 @@
-// AI 프롬프트 만들기 (서버에서 사용). 게임 결과 숫자는 게임이 정하고, AI는 문장만 만든다.
-const { STATS, POSITIONS } = require('./data.js');
-const L = require('./logic.js');
+// AI 프롬프트 만들기 (브라우저와 node 테스트에서 사용). 게임 결과 숫자는 게임이 정하고, AI는 문장만 만든다.
+(function (root) {
+const isNode = typeof module !== 'undefined' && module.exports;
+const { STATS, POSITIONS } = isNode ? require('./data.js') : root.GameData;
+const L = isNode ? require('./logic.js') : root.GameLogic;
 
 const EVENT_KO = {
   K: '삼진', BB: '볼넷', HIT: '안타', DOUBLE: '2루타', HR: '홈런', OUT: '범타 아웃',
@@ -73,4 +75,6 @@ function buildPrompt(kind, payload) {
   throw new Error('unknown kind');
 }
 
-module.exports = { buildPrompt };
+if (isNode) module.exports = { buildPrompt };
+else root.GamePrompts = { buildPrompt };
+})(this);
