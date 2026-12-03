@@ -13,9 +13,9 @@
 
   const POSITIONS = {
     pitcher:    { name: '투수',   stats: ['velo', 'control', 'stamina'] },
-    infielder:  { name: '내야수', stats: ['batting', 'grounder', 'stamina'] },
-    outfielder: { name: '외야수', stats: ['batting', 'flyball', 'stamina'] },
-    catcher:    { name: '포수',   stats: ['batting', 'blocking', 'stamina'] },
+    infielder:  { name: '내야수', stats: ['batting', 'grounder', 'stamina'], games: { stamina: 'runner' } },
+    outfielder: { name: '외야수', stats: ['batting', 'flyball', 'stamina'], games: { stamina: 'runner' } },
+    catcher:    { name: '포수',   stats: ['batting', 'blocking', 'stamina'], games: { stamina: 'runner' } },
   };
 
   // 성향 벡터: [main, skill, stamina] 비율 (합 1). style은 매칭 이유 기본 문장, record는 결과 화면에 표시.

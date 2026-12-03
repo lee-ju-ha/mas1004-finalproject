@@ -95,7 +95,8 @@
 
   // ---------- 미니게임 ----------
   function minigameScreen(stat) {
-    const type = STATS[stat].game, level = state.levels[stat];
+    // 야수의 체력 단련은 러너 게임, 투수는 리듬 러닝
+    const type = (POSITIONS[state.position].games || {})[stat] || STATS[stat].game, level = state.levels[stat];
     const meta = Minigames.info(type);
     render(`
       <div class="topbar"><h2>${STATS[stat].icon} ${meta.title}</h2><span class="tag">Lv.${level}</span></div>
