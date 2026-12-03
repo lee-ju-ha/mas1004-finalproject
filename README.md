@@ -4,10 +4,13 @@
 
 - 포지션: 투수 / 내야수 / 외야수 / 포수
 - 훈련 미니게임 7종: 구속, 제구, 체력, 타격, 땅볼 처리, 뜬공 처리, 블로킹
-- AI 활용: 개막전 문자중계, KBO 선수 매칭 이유, 주간 코치 피드백 (연결 예정)
+- AI 활용: 개막전 문자중계, KBO 선수 매칭 이유, 주간 코치 피드백 (BAZE API Gateway)
 
 ## 실행
-`index.html`을 브라우저로 열거나 `npm start` 후 http://localhost:8080 접속.
+1. `.env.example`을 `.env`로 복사하고 `BAZE_API_KEY`에 키를 넣기 (`.env`는 git에 올라가지 않음)
+2. `npm start` 후 http://localhost:8080 접속 (Node.js 18 이상, 설치할 패키지 없음)
+
+키가 없거나 AI 호출이 실패해도 미리 써둔 문장으로 게임은 끝까지 진행돼요. `index.html`을 파일로 바로 열면 AI 없이 플레이돼요.
 
 ## 테스트
 `npm test`

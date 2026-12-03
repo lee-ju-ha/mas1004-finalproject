@@ -127,3 +127,17 @@ test('코치 피드백 기본 문장', () => {
   const msg = L.fallbackCoach(st, report);
   assert.ok(msg.includes('블로킹 훈련'), msg);
 });
+
+test('AI 프롬프트: 세 종류 모두 만들어지고 게임 결과 숫자를 담는다', () => {
+  const { buildPrompt } = require('../js/prompts.js');
+  let st = playCamp('catcher', s => ['batting', 'blocking', 'stamina'][s.day % 3]);
+  const game = L.simulateOpeningGame(st, seeded(3));
+  st.openingGame = game;
+  const c = buildPrompt('commentary', { state: st, game });
+  assert.ok(c.user.includes(L.lineSummary(game)));
+  const m = buildPrompt('match-reason', { state: st, match: L.matchPlayer(st) });
+  assert.ok(m.user.includes(L.matchPlayer(st).player.name));
+  const report = st.weekReports[0];
+  assert.ok(buildPrompt('coach', { state: st, report }).user.includes('1주차'));
+  assert.throws(() => buildPrompt('other', { state: st }));
+});

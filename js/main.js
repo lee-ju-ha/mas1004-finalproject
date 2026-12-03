@@ -149,11 +149,11 @@
           <span>Lv.${report.levels[st]} ${report.gains[st] ? `<b style="color:var(--good)">▲${report.gains[st]}</b>` : ''}</span></div>`).join('')}
         <p class="sub" style="margin:8px 0 0">훈련 ${report.trainings}회 · 퍼펙트 ${report.perfects}회 · 피로 회복 → ${state.fatigue}%</p>
       </div>
-      <div class="card"><b>🧢 코치 한마디</b><p class="coach" id="coach">${esc(fallback)}</p></div>
+      <div class="card"><b>🧢 코치 한마디</b><p class="coach" id="coach">코치가 이번 주 기록을 보고 있어요...</p></div>
       <button class="btn orange" id="next">${report.week >= L.RULES.WEEKS ? '개막전으로!' : `${report.week + 1}주차 시작`}</button>`);
     $('#next').onclick = campScreen;
     const ai = await GameAI.coachFeedback(before, report);
-    if (ai && $('#coach')) $('#coach').textContent = ai;
+    if ($('#coach')) $('#coach').textContent = ai || fallback;
   }
 
   // ---------- 개막전 ----------
@@ -172,11 +172,12 @@
     state.openingGame = game; save();
     render(`
       <h2>📻 문자중계</h2>
-      <div class="card"><ul class="feed" id="feed"></ul></div>
+      <div class="card"><ul class="feed" id="feed"><li id="wait">캐스터가 마이크를 잡는 중...</li></ul></div>
       <div id="after"></div>`);
     const ai = await GameAI.commentary(state, game);
-    const lines = Array.isArray(ai) ? ai : (ai ? String(ai).split('\n').filter(Boolean) : L.fallbackCommentary(state, game));
+    const lines = Array.isArray(ai) ? ai : (ai ? String(ai).split('\n').map(x => x.trim()).filter(Boolean) : L.fallbackCommentary(state, game));
     const feed = $('#feed');
+    if ($('#wait')) $('#wait').remove();
     let i = 0;
     const timer = setInterval(() => {
       if (!feed.isConnected) return clearInterval(timer);
@@ -205,7 +206,7 @@
         <p class="sub" style="margin:0">성향 일치도 ${match.similarity}%</p>
         ${match.player.record ? `<p style="margin:8px 0 0">${esc(match.player.record)}</p>` : ''}
       </div>
-      <div class="card"><b>왜 이 선수일까?</b><p id="reason">${esc(L.fallbackMatchReason(state, match))}</p></div>
+      <div class="card"><b>왜 이 선수일까?</b><p id="reason">스카우트가 분석하는 중...</p></div>
       <div class="card"><b>나의 캠프 훈련 비율</b>
         ${[[label.main, m], [label.skill, sk], [label.stamina, st]].map(([n, v]) => `
           <div class="stat"><div class="stat-head"><span>${n}</span><span>${v}%</span></div><div class="bar"><div style="width:${v}%"></div></div></div>`).join('')}
@@ -214,7 +215,7 @@
       <button class="btn" id="again">새 선수로 다시 하기</button>`);
     $('#again').onclick = () => { clearSave(); startScreen(); };
     const ai = await GameAI.matchReason(state, match);
-    if (ai && $('#reason')) $('#reason').textContent = ai;
+    if ($('#reason')) $('#reason').textContent = ai || L.fallbackMatchReason(state, match);
   }
 
   // 개발·테스트용: 콘솔에서 SpringCamp.debug 사용

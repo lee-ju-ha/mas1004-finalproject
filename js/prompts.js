@@ -1,0 +1,76 @@
+// AI 프롬프트 만들기 (서버에서 사용). 게임 결과 숫자는 게임이 정하고, AI는 문장만 만든다.
+const { STATS, POSITIONS } = require('./data.js');
+const L = require('./logic.js');
+
+const EVENT_KO = {
+  K: '삼진', BB: '볼넷', HIT: '안타', DOUBLE: '2루타', HR: '홈런', OUT: '범타 아웃',
+  NICE_PLAY: '호수비', ROUTINE: '평범한 수비 처리', ERROR: '실책', END_INNING: '이닝 종료',
+};
+
+function clean(s, max) { return String(s == null ? '' : s).replace(/[\r\n]+/g, ' ').slice(0, max || 20); }
+
+function playerLine(state) {
+  const pos = POSITIONS[state.position];
+  const levels = pos.stats.map(s => `${STATS[s].name} Lv.${state.levels[s]}`).join(', ');
+  const counts = pos.stats.map(s => `${STATS[s].training} ${state.counts[s] || 0}회`).join(', ');
+  return `선수 이름: ${clean(state.name, 10)} / 포지션: ${pos.name}\n최종 능력치(1~10): ${levels}\n4주 훈련 횟수: ${counts}`;
+}
+
+function eventText(game, name) {
+  return game.events.map(e => {
+    let t = `${e.inning}회 ${EVENT_KO[e.type] || e.type}`;
+    if (e.type === 'HR' && game.kind === 'pitcher') t += ` 허용 (${e.runs}실점)`;
+    else if (e.type === 'HR' || e.type === 'DOUBLE' || e.type === 'HIT') t += game.kind === 'pitcher' ? ' 허용' : (e.rbi ? ` (${e.rbi}타점)` : '');
+    else if (e.type === 'END_INNING') t += ` (이번 이닝 ${e.runs}실점)`;
+    else if (e.stat) t += ` (${STATS[e.stat].name})`;
+    if (game.kind === 'pitcher' && (e.type === 'K' || e.type === 'BB')) t += ` (${name}가 상대 타자에게)`;
+    return t;
+  }).join('\n');
+}
+
+const SYSTEM_BASE = '너는 한국 프로야구(KBO) 게임 속 캐릭터다. 반드시 한국어로만 쓰고, 주어진 사실과 숫자만 사용하며 새로운 기록이나 사건을 지어내지 않는다. 마크다운, 따옴표, 이모지는 쓰지 않는다.';
+
+function buildPrompt(kind, payload) {
+  const state = payload.state;
+  if (!state || !POSITIONS[state.position]) throw new Error('bad state');
+  const name = clean(state.name, 10);
+
+  if (kind === 'commentary') {
+    const game = payload.game;
+    return {
+      maxTokens: 1500,
+      system: `${SYSTEM_BASE} 너는 생동감 있는 라디오 야구 캐스터다.`,
+      user: `${playerLine(state)}\n\n오늘은 개막전이다. 아래 사건 목록 순서대로 문자중계를 써라.\n규칙:\n- 첫 줄은 경기 시작 멘트(스프링캠프에서 갈고닦은 점을 짧게 언급).\n- 그다음 사건 하나당 정확히 한 줄, 각 줄은 "N회"로 시작.\n- 사건 목록에 없는 안타, 홈런, 점수는 절대 추가하지 마라.\n- 마지막 줄은 "[경기 종료]"로 시작해 오늘 성적(${L.lineSummary(payload.game)})과 평가(${game.rating.label})를 담아라.\n- 한 줄은 60자 이내.\n\n사건 목록:\n${eventText(game, name)}`,
+    };
+  }
+
+  if (kind === 'match-reason') {
+    const p = payload.match.player;
+    const vec = payload.match.vector.map(v => Math.round(v * 100));
+    const stats = POSITIONS[state.position].stats;
+    return {
+      maxTokens: 600,
+      system: `${SYSTEM_BASE} 너는 친근한 야구 스카우트다.`,
+      user: `${playerLine(state)}\n훈련 비율: ${STATS[stats[0]].name} ${vec[0]}%, ${STATS[stats[1]].name} ${vec[1]}%, 체력 ${vec[2]}%\n개막전 성적: ${payload.state.openingGame ? L.lineSummary(payload.state.openingGame) : '없음'}\n\n이 선수와 가장 닮은 실제 KBO 선수로 ${clean(p.name)}(${clean(p.type)})가 뽑혔다. 그 선수의 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n왜 닮았는지 3문장, 전체 200자 이내로 설명해라. 플레이어의 훈련 비율을 근거로 들고, 위에 적힌 정보 외에 실제 선수에 대한 새로운 사실은 쓰지 마라. 마지막 문장은 격려로 끝내라.`,
+    };
+  }
+
+  if (kind === 'coach') {
+    const r = payload.report;
+    const stats = POSITIONS[state.position].stats;
+    const week = (state.history || []).filter(h => L.weekOf(h.day) === r.week);
+    const detail = stats.map(s => {
+      const hs = week.filter(h => h.stat === s);
+      const avg = hs.length ? Math.round(hs.reduce((a, h) => a + h.score, 0) / hs.length) : '-';
+      return `${STATS[s].training}: ${hs.length}회, 평균 점수 ${avg}, 레벨 ${r.levels[s]}${r.gains[s] ? ` (+${r.gains[s]})` : ''}`;
+    }).join('\n');
+    return {
+      maxTokens: 500,
+      system: `${SYSTEM_BASE} 너는 스프링캠프의 노련한 코치다. 반말로 짧고 따뜻하게 말한다.`,
+      user: `${playerLine(state)}\n\n${r.week}주차 훈련 결과 (총 4주 중):\n${detail}\n퍼펙트 등급 ${r.perfects}회, 휴식 전 피로도 ${state.fatigue}%\n\n이번 주를 돌아보는 코치 한마디를 2~3문장으로 해라. 잘한 점 하나, 다음 주에 신경 쓸 점 하나를 구체적으로 말해라.${r.week >= 4 ? ' 이번이 마지막 주이니 개막전을 앞둔 응원으로 끝내라.' : ''}`,
+    };
+  }
+  throw new Error('unknown kind');
+}
+
+module.exports = { buildPrompt };
