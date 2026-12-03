@@ -8,14 +8,14 @@
     grounder: { name: '땅볼 처리', training: '땅볼 처리 훈련', group: 'skill', icon: '🧤', game: 'grounder' },
     flyball:  { name: '뜬공 처리', training: '뜬공 처리 훈련', group: 'skill', icon: '☁️', game: 'flyball' },
     blocking: { name: '블로킹', training: '블로킹 훈련', group: 'skill',   icon: '🛡️', game: 'blocking' },
-    stamina:  { name: '체력',   training: '체력 단련',   group: 'stamina', icon: '🏃', game: 'stamina' },
+    stamina:  { name: '체력',   training: '체력 단련',   group: 'stamina', icon: '🏃', game: 'runner' },
   };
 
   const POSITIONS = {
     pitcher:    { name: '투수',   stats: ['velo', 'control', 'stamina'] },
-    infielder:  { name: '내야수', stats: ['batting', 'grounder', 'stamina'], games: { stamina: 'runner' } },
-    outfielder: { name: '외야수', stats: ['batting', 'flyball', 'stamina'], games: { stamina: 'runner' } },
-    catcher:    { name: '포수',   stats: ['batting', 'blocking', 'stamina'], games: { stamina: 'runner' } },
+    infielder:  { name: '내야수', stats: ['batting', 'grounder', 'stamina'] },
+    outfielder: { name: '외야수', stats: ['batting', 'flyball', 'stamina'] },
+    catcher:    { name: '포수',   stats: ['batting', 'blocking', 'stamina'] },
   };
 
   // 성향 벡터: [main, skill, stamina] 비율 (합 1). style은 매칭 이유 기본 문장, record는 결과 화면에 표시.

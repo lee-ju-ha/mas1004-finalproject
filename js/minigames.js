@@ -161,7 +161,7 @@
         for (let x = -off; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 255); ctx.lineTo(x + 20, 255); ctx.stroke(); }
         // 러너
         const bounce = Math.abs(Math.sin(now / 120)) * 10;
-        ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.arc(lineX, 200 - bounce, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(lineX, 200 - bounce, 14, 0, Math.PI * 2); ctx.fill();
         ctx.fillRect(lineX - 8, 212 - bounce, 16, 22);
         // 판정선과 비트
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(lineX, 60); ctx.lineTo(lineX, 150); ctx.stroke();
@@ -420,12 +420,12 @@
         // 선수 (유니폼 + 모자)
         const by = groundY + y, leg = y === 0 ? Math.sin(dist / 9) * 6 : 3, tilt = now < stumble ? 0.5 : 0;
         ctx.save(); ctx.translate(px, by); ctx.rotate(tilt);
-        ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 5;
+        ctx.strokeStyle = '#1d1d1f'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(-3 - leg, 14); ctx.moveTo(3, 0); ctx.lineTo(3 + leg, 14); ctx.stroke();
         ctx.fillStyle = '#fafafa'; ctx.fillRect(-9, -24, 18, 26);
-        ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-9, -24, 18, 4);
+        ctx.fillStyle = '#c8102e'; ctx.fillRect(-9, -24, 18, 4);
         ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(0, -32, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.arc(0, -35, 8, Math.PI, 0); ctx.fill(); ctx.fillRect(0, -36, 13, 3);
+        ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(0, -35, 8, Math.PI, 0); ctx.fill(); ctx.fillRect(0, -36, 13, 3);
         ctx.restore();
         if (res && now < res.until) text(ctx, res.label, W / 2, 170, 22, res.ok ? '#ffd54a' : '#ff8a80');
       },
@@ -471,7 +471,7 @@
         ctx.beginPath(); ctx.moveTo(W / 3, 30); ctx.lineTo(W / 3, H); ctx.moveTo(W * 2 / 3, 30); ctx.lineTo(W * 2 / 3, H); ctx.stroke(); ctx.setLineDash([]);
         // 포수
         const px = dirX[pose];
-        ctx.fillStyle = '#263238'; ctx.beginPath(); ctx.ellipse(px, 280, 34, 22, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.ellipse(px, 280, 34, 22, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#90a4ae'; ctx.beginPath(); ctx.arc(px, 250, 13, 0, Math.PI * 2); ctx.fill();
         if (b && !b.done) {
           const t = (now - b.t0);
