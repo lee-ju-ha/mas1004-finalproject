@@ -61,8 +61,11 @@
         const my = gy + gh * (1 - v / 100);
         ctx.fillStyle = '#fff'; ctx.fillRect(gx - 10, my - 3, gw + 20, 6);
         // 투수 & 공
-        ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(170, 200, 18, 0, Math.PI * 2); ctx.fill();
-        ctx.fillRect(160, 218, 20, 40);
+        // 우리 투수: 빨간 모자 + 흰 유니폼에 빨간 줄
+        ctx.fillStyle = '#fafafa'; ctx.fillRect(160, 218, 20, 40);
+        ctx.fillStyle = '#c8102e'; ctx.fillRect(160, 218, 20, 5); ctx.fillRect(168, 223, 4, 35);
+        ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(170, 202, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(170, 198, 14, Math.PI, 0); ctx.fill(); ctx.fillRect(170, 196, 20, 4);
         ctx.fillStyle = '#8d6e63'; ctx.fillRect(400, 170, 40, 60);
         if (flash) {
           const t = Math.min(1, (now - flash.start) / 300);
@@ -214,6 +217,12 @@
         ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(W / 2, 45, 10, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2 - 40, y1); ctx.lineTo(W / 2 + 40, y1); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(W / 2 - 14, y1 + 6); ctx.lineTo(W / 2 + 14, y1 + 6); ctx.lineTo(W / 2 + 14, y1 + 16); ctx.lineTo(W / 2, y1 + 26); ctx.lineTo(W / 2 - 14, y1 + 16); ctx.fill();
+        // 우리 타자: 빨간 헬멧
+        const bx = W / 2 + 88, byy = y1 - 30;
+        ctx.fillStyle = '#fafafa'; ctx.fillRect(bx - 10, byy - 8, 20, 34);
+        ctx.fillStyle = '#c8102e'; ctx.fillRect(bx - 10, byy - 8, 20, 4);
+        ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(bx, byy - 18, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(bx, byy - 21, 11, Math.PI, 0); ctx.fill(); ctx.fillRect(bx - 15, byy - 22, 8, 4);
         // 배트
         const swing = swingAt && now - swingAt < 200 ? (now - swingAt) / 200 : (swingAt && now - swingAt < 400 ? 1 : 0);
         ctx.save(); ctx.translate(W / 2 + 60, y1); ctx.rotate(-0.4 - swing * 2.4);
@@ -471,8 +480,9 @@
         ctx.beginPath(); ctx.moveTo(W / 3, 30); ctx.lineTo(W / 3, H); ctx.moveTo(W * 2 / 3, 30); ctx.lineTo(W * 2 / 3, H); ctx.stroke(); ctx.setLineDash([]);
         // 포수
         const px = dirX[pose];
-        ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.ellipse(px, 280, 34, 22, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#90a4ae'; ctx.beginPath(); ctx.arc(px, 250, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#263238'; ctx.beginPath(); ctx.ellipse(px, 280, 34, 22, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(px, 250, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#cfd8dc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px - 8, 254); ctx.lineTo(px + 8, 254); ctx.moveTo(px - 8, 258); ctx.lineTo(px + 8, 258); ctx.stroke(); // 빨간 헬멧 + 마스크
         if (b && !b.done) {
           const t = (now - b.t0);
           let x, y;
