@@ -152,3 +152,11 @@ test('AI 프롬프트: 세 종류 모두 만들어지고 게임 결과 숫자를
   assert.ok(buildPrompt('coach', { state: st, report }).user.includes('1주차'));
   assert.throws(() => buildPrompt('other', { state: st }));
 });
+
+test('문자중계 조사: 블로킹이 / 땅볼 처리가', () => {
+  const g = stat => ({ kind: 'fielder', rating: { label: '보통' }, events: [{ type: 'NICE_PLAY', inning: 3, stat }] });
+  const st = { name: '테스트', position: 'catcher' };
+  const line = s => L.fallbackCommentary(st, g(s))[1];
+  assert.ok(line('blocking').includes('블로킹이 빛납니다'), line('blocking'));
+  assert.ok(!line('grounder').includes('이 빛납니다'), line('grounder'));
+});

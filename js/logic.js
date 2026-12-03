@@ -217,6 +217,8 @@
   function fallbackCommentary(state, game) {
     const n = state.name;
     const statName = s => STATS[s].name;
+    // 받침이 있으면 '이', 없으면 '가' (예: 블로킹이, 구속이, 타격이)
+    const iga = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? '이' : '가'; };
     const lines = [`[개막전] 오늘 선발 ${POSITIONS[state.position].name} ${n}! 스프링캠프의 성과를 보여줄 시간입니다.`];
     for (const e of game.events) {
       const inn = `${e.inning}회`;
@@ -227,7 +229,7 @@
         case 'DOUBLE': lines.push(`${inn} ${n}, 외야를 가르는 2루타!${e.rbi ? ' 타점까지 올립니다!' : ''}`); break;
         case 'HR': lines.push(game.kind === 'pitcher' ? `${inn} 아, 홈런을 맞았습니다. ${e.runs}실점.` : `${inn} 담장 너머로! ${n}의 ${e.rbi}점 홈런!!`); break;
         case 'OUT': lines.push(`${inn} ${n}, 잘 맞았지만 야수 정면. 아웃.`); break;
-        case 'NICE_PLAY': lines.push(`${inn} 호수비! ${n}, 캠프에서 갈고닦은 ${statName(e.stat)}가 빛납니다!`); break;
+        case 'NICE_PLAY': lines.push(`${inn} 호수비! ${n}, 캠프에서 갈고닦은 ${statName(e.stat)}${iga(statName(e.stat))} 빛납니다!`); break;
         case 'ROUTINE': lines.push(`${inn} ${n}, 안정적으로 처리합니다.`); break;
         case 'ERROR': lines.push(`${inn} 아, 실책! ${n}, 공을 놓칩니다.`); break;
         case 'END_INNING': if (e.runs === 0) lines.push(`${inn} 무실점으로 이닝 종료!`); else lines.push(`${inn} 이번 이닝 ${e.runs}실점.`); break;

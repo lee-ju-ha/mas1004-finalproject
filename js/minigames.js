@@ -205,7 +205,7 @@
         ctx.fillStyle = '#3f9a55'; ctx.beginPath(); ctx.moveTo(W / 2, 140); ctx.lineTo(W / 2 + 120, 210); ctx.lineTo(W / 2, 250); ctx.lineTo(W / 2 - 120, 210); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#c98d52'; ctx.beginPath(); ctx.ellipse(W / 2, 134, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
         // 투수
-        A.player(ctx, W / 2, 134, { facing: -1, s: 0.5, pose: pitch && now >= pitch.r - 250 && now < pitch.r + 100 ? 'throw' : 'stand', t: pitch ? Math.max(0, Math.min(1, (now - pitch.r + 250) / 300)) : 0 });
+        A.player(ctx, W / 2, 134, { facing: -1, s: 0.5, dark: true, pose: pitch && now >= pitch.r - 250 && now < pitch.r + 100 ? 'throw' : 'stand', t: pitch ? Math.max(0, Math.min(1, (now - pitch.r + 250) / 300)) : 0 });
         // 홈플레이트 + 타석
         ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2;
         ctx.strokeRect(W / 2 + 34, y1 - 22, 46, 50); ctx.strokeRect(W / 2 - 80, y1 - 22, 46, 50);

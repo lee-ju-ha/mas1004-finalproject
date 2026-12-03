@@ -137,50 +137,58 @@
     ctx.save(); ctx.translate(x, y); ctx.scale(s * f, s);
     if (pose === 'stumble') ctx.rotate(0.45);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // 다리
-    let l1 = 0, l2 = 0;
-    if (pose === 'run') { l1 = Math.sin(t) * 0.7; l2 = -l1; }
-    if (pose === 'jump') { l1 = 0.9; l2 = -0.5; }
-    if (pose === 'throw') { l1 = -0.5; l2 = 0.8 * Math.min(1, t * 1.5); }
-    const leg = (a, front) => {
-      ctx.save(); ctx.translate(0, -26); ctx.rotate(a);
-      ctx.strokeStyle = front ? '#e9ecf2' : '#cfd5df'; ctx.lineWidth = 8;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 16); ctx.stroke();
-      ctx.strokeStyle = RED; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(0, 16); ctx.lineTo(0, 22); ctx.stroke(); // 빨간 스타킹
-      ctx.fillStyle = INK; rr(ctx, -4, 22, 11, 5, 2); ctx.fill();
+    // 다리: 허벅지 + 정강이 (무릎이 굽혀짐). a = 허벅지 각도(+는 뒤로), k = 무릎 굽힘
+    const cap = o.dark ? '#1b1f2a' : RED, capD = o.dark ? '#000' : RED_D, pants = o.dark ? ['#3a3f4b', '#2b2f39'] : ['#e9ecf2', '#cfd5df'];
+    const shirt = o.dark ? '#3a3f4b' : '#f7f8fb', arms = o.dark ? ['#454b58', '#353a45'] : ['#f4f6fa', '#dfe3ea'];
+    let L1 = [0, 0], L2 = [0, 0];
+    if (pose === 'run' || pose === 'stumble') {
+      const legAt = ph => [Math.sin(ph) * 0.75, 0.15 + Math.max(0, -Math.cos(ph)) * 1.3];
+      L1 = legAt(t); L2 = legAt(t + Math.PI);
+    }
+    if (pose === 'jump') { L1 = [-0.9, 1.5]; L2 = [0.35, 1.0]; }
+    if (pose === 'throw') { const k = Math.min(1, t * 1.5); L1 = [-0.7 * k, 0.35]; L2 = [0.15 + 0.5 * k, 0.5]; }
+    const leg = (L, front) => {
+      ctx.save(); ctx.translate(0, -26); ctx.rotate(L[0]);
+      ctx.strokeStyle = front ? pants[0] : pants[1]; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 11); ctx.stroke();
+      ctx.translate(0, 11); ctx.rotate(L[1]);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 5); ctx.stroke();
+      ctx.strokeStyle = cap; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(0, 11); ctx.stroke(); // 스타킹
+      ctx.translate(0, 11); ctx.rotate(-L[0] - L[1]); // 신발은 땅과 나란히
+      ctx.fillStyle = INK; rr(ctx, -4, -1, 11, 5, 2); ctx.fill();
       ctx.restore();
     };
-    leg(l2, false);
+    leg(L2, false);
     // 뒤팔
     const armBack = pose === 'throw' ? -2.4 + t * 3.6 : pose === 'run' ? -Math.sin(t) * 0.9 : pose === 'jump' ? -2.2 : 0.3;
     const arm = (a, front) => {
       ctx.save(); ctx.translate(2, -46); ctx.rotate(a);
-      ctx.strokeStyle = front ? '#f4f6fa' : '#dfe3ea'; ctx.lineWidth = 6;
+      ctx.strokeStyle = front ? arms[0] : arms[1]; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 12); ctx.stroke();
       ctx.strokeStyle = SKIN; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(0, 19); ctx.stroke();
       ctx.restore();
     };
     arm(armBack, false);
     // 몸통 (유니폼)
-    ctx.fillStyle = '#f7f8fb'; rr(ctx, -9, -52, 19, 28, 6); ctx.fill();
+    ctx.fillStyle = shirt; rr(ctx, -9, -52, 19, 28, 6); ctx.fill();
     ctx.strokeStyle = '#d6dbe4'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = RED; ctx.fillRect(-9, -30, 19, 4); // 벨트
-    ctx.fillStyle = RED; ctx.fillRect(-1, -50, 2, 20); // 단추 줄
-    leg(l1, true);
+    ctx.fillStyle = cap; ctx.fillRect(-9, -30, 19, 4); // 벨트
+    ctx.fillStyle = cap; ctx.fillRect(-1, -50, 2, 20); // 단추 줄
+    leg(L1, true);
     // 머리
     ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(1, -61, 9, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = SKIN_D; ctx.beginPath(); ctx.arc(-6, -60, 3, 0, Math.PI * 2); ctx.fill(); // 귀
     ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(6, -62, 1.4, 0, Math.PI * 2); ctx.fill(); // 눈
     // 모자 / 헬멧
-    ctx.fillStyle = RED;
+    ctx.fillStyle = cap;
     if (o.helmet) {
       ctx.beginPath(); ctx.arc(1, -63, 10.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
-      ctx.fillStyle = RED_D; ctx.beginPath(); ctx.arc(-5, -60, 5, 0, Math.PI * 2); ctx.fill(); // 귀 덮개
-      ctx.fillStyle = RED; rr(ctx, 4, -65, 13, 4, 2); ctx.fill();
+      ctx.fillStyle = capD; ctx.beginPath(); ctx.arc(-5, -60, 5, 0, Math.PI * 2); ctx.fill(); // 귀 덮개
+      ctx.fillStyle = cap; rr(ctx, 4, -65, 13, 4, 2); ctx.fill();
     } else {
       ctx.beginPath(); ctx.arc(1, -64, 9.5, Math.PI, Math.PI * 2); ctx.fill();
       rr(ctx, 4, -66, 12, 3.5, 1.5); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -69, 2.4, 0, Math.PI * 2); ctx.fill(); // 모자 로고 자리
+      ctx.fillStyle = o.dark ? '#5a6070' : '#fff'; ctx.beginPath(); ctx.arc(0, -69, 2.4, 0, Math.PI * 2); ctx.fill(); // 모자 로고 자리
     }
     // 앞팔
     const armFront = pose === 'throw' ? 0.9 - t * 1.2 : pose === 'run' ? Math.sin(t) * 0.9 : pose === 'jump' ? -2.6 : -0.2;
