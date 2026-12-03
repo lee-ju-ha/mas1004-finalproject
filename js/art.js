@@ -1,145 +1,253 @@
-// 미니게임 공통 그래픽: 야구장 배경, 캐릭터(빨간 헬멧), 전광판, 공·글러브, 효과(파티클·점수 팝업)
+// 미니게임 도트 그래픽.
+// 장면은 240×160 도트 캔버스에 그리고(도트 1칸 = 게임 좌표 2), 화면에 4배로 키워서 보여준다.
+// 함수들은 게임 좌표(480×320)를 받아서 도트 칸에 맞춰 그린다. 글자는 도트 글꼴(Galmuri)로 마지막에 덧그린다.
 (function (root) {
-  const W = 480, H = 320;
+  const W = 480, H = 320, PW = 240, PH = 160;
   const RED = '#c8102e', RED_D = '#8e0b20', SKIN = '#f2c79b', SKIN_D = '#d9a676', INK = '#1b1f2a';
-  const FONT = '"Noto Sans KR", system-ui, sans-serif';
+  const FONT = 'Galmuri11, "Noto Sans KR", sans-serif';
+  const q = v => Math.round(v / 2);
 
-  // 같은 모양이 매번 나오도록 하는 고정 난수
   function seeded(seed) { let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; }
 
-  function rr(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  // ---------- 기본 도구 (도트 좌표) ----------
+  function fillP(ctx, c, x, y, w, h) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+  function lineP(ctx, x0, y0, x1, y1, w, c) {
+    const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))), h = Math.floor(w / 2);
+    ctx.fillStyle = c;
+    for (let i = 0; i <= n; i++) {
+      const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
+      ctx.fillRect(x - h, y - h, w, w);
+    }
+  }
+  function ellipseP(ctx, cx, cy, rx, ry, c) {
+    ctx.fillStyle = c;
+    const R = Math.max(1, Math.round(ry));
+    for (let dy = -R; dy <= R; dy++) {
+      const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / (R + 0.5)) ** 2)));
+      ctx.fillRect(Math.round(cx) - half, Math.round(cy) + dy, half * 2 + 1, 1);
+    }
   }
 
-  // 외곽선 있는 굵은 글자 (배경 위에서도 잘 보이게)
-  function label(ctx, s, x, y, size, color, align) {
-    ctx.font = `900 ${size}px ${FONT}`;
-    ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, size / 5); ctx.strokeStyle = 'rgba(15,18,28,0.85)';
-    ctx.strokeText(s, x, y);
-    ctx.fillStyle = color || '#fff'; ctx.fillText(s, x, y);
-    ctx.textBaseline = 'alphabetic';
+  // ---------- 게임 좌표 도구 ----------
+  function rect(ctx, x, y, w, h, c) { const X = q(x), Y = q(y); fillP(ctx, c, X, Y, Math.max(1, q(x + w) - X), Math.max(1, q(y + h) - Y)); }
+  function frame(ctx, x, y, w, h, c, t) { // 테두리만
+    t = t || 1; const X = q(x), Y = q(y), X2 = q(x + w), Y2 = q(y + h);
+    fillP(ctx, c, X, Y, X2 - X, t); fillP(ctx, c, X, Y2 - t, X2 - X, t); fillP(ctx, c, X, Y, t, Y2 - Y); fillP(ctx, c, X2 - t, Y, t, Y2 - Y);
   }
-  function text(ctx, s, x, y, size, color, align, weight) {
-    ctx.font = `${weight || 700} ${size}px ${FONT}`;
-    ctx.textAlign = align || 'center'; ctx.fillStyle = color || '#fff'; ctx.fillText(s, x, y);
+  function line(ctx, x0, y0, x1, y1, c, w) { lineP(ctx, q(x0), q(y0), q(x1), q(y1), w || 1, c); }
+  function ellipse(ctx, cx, cy, rx, ry, c) { ellipseP(ctx, q(cx), q(cy), rx / 2, ry / 2, c); }
+  function ring(ctx, cx, cy, r, c, frac, w) { // 원 테두리 (frac: 0~1 만큼, 12시부터 시계방향)
+    frac = frac === undefined ? 1 : frac; w = w || 1;
+    const R = r / 2, n = Math.ceil(Math.PI * 2 * R * 2 * frac) + 1;
+    ctx.fillStyle = c;
+    for (let i = 0; i <= n; i++) {
+      const a = -Math.PI / 2 + Math.PI * 2 * frac * i / n;
+      ctx.fillRect(Math.round(q(cx) + Math.cos(a) * R) - Math.floor(w / 2), Math.round(q(cy) + Math.sin(a) * R) - Math.floor(w / 2), w, w);
+    }
+  }
+  function poly(ctx, pts, c) { // 다각형 채우기 (스캔라인)
+    const P = pts.map(p => [p[0] / 2, p[1] / 2]);
+    const ys = P.map(p => p[1]), y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+    ctx.fillStyle = c;
+    for (let y = y0; y < y1; y++) {
+      const yc = y + 0.5, xs = [];
+      for (let i = 0; i < P.length; i++) {
+        const a = P[i], b = P[(i + 1) % P.length];
+        if ((a[1] <= yc && b[1] > yc) || (b[1] <= yc && a[1] > yc)) xs.push(a[0] + (yc - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+      }
+      xs.sort((m, n) => m - n);
+      for (let i = 0; i + 1 < xs.length; i += 2) { const xa = Math.round(xs[i]), xb = Math.round(xs[i + 1]); if (xb > xa) ctx.fillRect(xa, y, xb - xa, 1); }
+    }
+  }
+
+  // ---------- 도트 그림(스프라이트) ----------
+  // 문자열 지도 + 팔레트 → 캔버스 (자동으로 1칸 검은 외곽선)
+  const cache = new Map();
+  function sprite(map, pal, opt) {
+    opt = opt || {};
+    const key = map.join('|') + JSON.stringify(pal) + (opt.flip ? 'f' : '') + (opt.outline === false ? 'n' : '');
+    if (cache.has(key)) return cache.get(key);
+    const w = Math.max(...map.map(r => r.length)), h = map.length, pad = opt.outline === false ? 0 : 1;
+    const cv = document.createElement('canvas'); cv.width = w + pad * 2; cv.height = h + pad * 2;
+    const c = cv.getContext('2d');
+    const at = (x, y) => { const r = map[y]; if (!r) return '.'; const ch = r[opt.flip ? w - 1 - x : x]; return ch && ch !== '.' ? ch : '.'; };
+    if (pad) {
+      c.fillStyle = opt.outlineColor || INK;
+      for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+        if (at(x, y) !== '.' && x >= 0 && y >= 0 && x < w && y < h) continue;
+        if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const xx = x + dx, yy = y + dy; return xx >= 0 && yy >= 0 && xx < w && yy < h && at(xx, yy) !== '.'; }))
+          c.fillRect(x + pad, y + pad, 1, 1);
+      }
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = at(x, y); if (ch !== '.') { c.fillStyle = pal[ch]; c.fillRect(x + pad, y + pad, 1, 1); } }
+    cache.set(key, cv);
+    return cv;
+  }
+  // 가운데 아래 기준으로 그리기. shear: 줄마다 옆으로 밀기(넘어지는 동작)
+  function stamp(ctx, cv, cx, by, opt) {
+    opt = opt || {};
+    ctx.imageSmoothingEnabled = false;
+    const s = opt.scale || 1, x0 = Math.round(cx - cv.width * s / 2), y0 = Math.round(by - cv.height * s);
+    if (!opt.shear) { ctx.drawImage(cv, x0, y0, cv.width * s, cv.height * s); return; }
+    for (let r = 0; r < cv.height; r++) {
+      const off = Math.round(opt.shear * (cv.height - r));
+      ctx.drawImage(cv, 0, r, cv.width, 1, x0 + off * s, y0 + r * s, cv.width * s, s);
+    }
+  }
+
+  // ---------- 글자 (도트 글꼴, 장면 위에 덧그림) ----------
+  let texts = [];
+  function begin() { texts = []; }
+  const snapSize = s => Math.max(12, Math.round(s / 12) * 12);
+  function text(ctx, s, x, y, size, color, align) { texts.push({ s: String(s), x, y, size: snapSize(size), color, align: align || 'center', alpha: 1 }); }
+  function label(ctx, s, x, y, size, color, align) { texts.push({ s: String(s), x, y, size: snapSize(size), color: color || '#fff', align: align || 'center', outline: true, alpha: textAlpha }); }
+  let textAlpha = 1;
+  function flush(ctx) {
+    for (const t of texts) {
+      ctx.globalAlpha = t.alpha;
+      ctx.font = `700 ${t.size}px ${FONT}`; ctx.textAlign = t.align; ctx.textBaseline = 'alphabetic';
+      const x = Math.round(t.x * 2) / 2, y = Math.round(t.y * 2) / 2;
+      if (t.outline) {
+        const o = t.size / 12; ctx.fillStyle = INK;
+        for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, -o], [-o, o], [o, o], [o, o * 2], [0, o * 2]]) ctx.fillText(t.s, x + dx, y + dy);
+      }
+      ctx.fillStyle = t.color; ctx.fillText(t.s, x, y);
+    }
+    ctx.globalAlpha = 1; texts = [];
   }
 
   // ---------- 배경 ----------
-  function sky(ctx, top, bottom, h) {
-    const g = ctx.createLinearGradient(0, 0, 0, h || H);
-    g.addColorStop(0, top || '#5fb4ef'); g.addColorStop(1, bottom || '#bfe6fb');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, h || H);
+  function mix(a, b, k) {
+    const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const A = p(a), B = p(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
   }
-  function clouds(ctx, t, y0) {
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    for (let i = 0; i < 4; i++) {
-      const x = ((i * 150 + t * 0.008 * (i % 2 ? 1 : 0.6)) % (W + 160)) - 80, y = (y0 || 50) + (i % 2) * 22;
-      ctx.beginPath(); ctx.ellipse(x, y, 34, 11, 0, 0, Math.PI * 2); ctx.ellipse(x + 22, y - 7, 22, 11, 0, 0, Math.PI * 2); ctx.ellipse(x - 20, y - 3, 18, 9, 0, 0, Math.PI * 2); ctx.fill();
+  function sky(ctx, top, bottom, h) {
+    top = top || '#4a90d9'; bottom = bottom || '#b8e0f7'; h = q(h || H);
+    const bands = 6, bh = Math.ceil(h / bands);
+    for (let i = 0; i < bands; i++) {
+      const c = mix(top, bottom, i / (bands - 1));
+      fillP(ctx, c, 0, i * bh, PW, bh);
+      if (i > 0) { ctx.fillStyle = mix(top, bottom, (i - 1) / (bands - 1)); for (let x = i % 2; x < PW; x += 2) ctx.fillRect(x, i * bh, 1, 1); }
     }
   }
-  // 관중석 + 외야 펜스. y: 관중석 위쪽, h: 높이, scroll: 가로 이동(러너용)
+  const CLOUD = ['....WWWW......', '..WWWWWWWW.WW.', '.WWWWWWWWWWWWW', 'WWWWWWWWWWWWWW', 'BBWWWWWWWWWWBB', '.BBBBBBBBBBBB.'];
+  function clouds(ctx, t, y0) {
+    const cv = sprite(CLOUD, { W: '#ffffff', B: '#d4e8f7' }, { outline: false });
+    for (let i = 0; i < 3; i++) {
+      const sp = 0.004 + i * 0.0015, x = ((t * sp + i * 97) % (PW + 60)) - 30, y = q(y0 || 50) + [0, -8, 6][i];
+      stamp(ctx, cv, Math.round(x), y, { scale: i === 1 ? 2 : 1 });
+    }
+  }
+  const FANS = ['#ff4d5e', '#ffd23f', '#ffffff', '#6fd3ff', '#c8102e', '#f2c79b', '#9be37a'];
   function stands(ctx, y, h, scroll) {
-    ctx.fillStyle = '#23324d'; ctx.fillRect(0, y, W, h);
-    // 지붕 조명
-    ctx.fillStyle = '#34486c'; ctx.fillRect(0, y, W, 6);
-    const rnd = seeded(7), colors = ['#f4f4f4', '#ffcf5a', RED, '#9ec5ff', '#ffd9b8', '#e86b7f'];
-    const rows = Math.max(2, Math.floor((h - 12) / 9));
-    const off = ((scroll || 0) * 0.25) % 12;
-    for (let r = 0; r < rows; r++) {
-      for (let x = -12 + (r % 2) * 6; x < W + 12; x += 12) {
-        ctx.fillStyle = colors[Math.floor(rnd() * colors.length)];
-        ctx.beginPath(); ctx.arc(x - off, y + 12 + r * 9, 3.2, 0, Math.PI * 2); ctx.fill();
+    const Y = q(y), Hh = q(h), off = Math.round(q(scroll || 0) * 0.5);
+    fillP(ctx, '#3b4460', 0, Y, PW, 2);
+    fillP(ctx, '#262d42', 0, Y + 2, PW, Hh - 2);
+    for (let r = 0, yy = Y + 4; yy < Y + Hh - 5; r++, yy += 4) {
+      for (let x = -((off + r * 2) % 4); x < PW; x += 4) {
+        const idx = Math.floor((x + off) / 4) * 7 + r * 13;
+        const c = FANS[((idx % FANS.length) + FANS.length) % FANS.length];
+        if ((idx * 31) % 11 === 0) continue;
+        fillP(ctx, c, x, yy, 2, 2); fillP(ctx, '#1a2033', x, yy + 2, 2, 1);
       }
     }
-    // 펜스
-    ctx.fillStyle = '#1f6b3a'; ctx.fillRect(0, y + h, W, 12);
-    ctx.fillStyle = '#ffd23f'; ctx.fillRect(0, y + h, W, 2);
+    fillP(ctx, '#2d6a3e', 0, Y + Hh - 4, PW, 3);
+    fillP(ctx, '#e8c547', 0, Y + Hh - 1, PW, 1);
   }
-  // 잔디 (깎은 줄무늬)
   function grass(ctx, y, h, stripe, scroll) {
-    ctx.fillStyle = '#3f9a55'; ctx.fillRect(0, y, W, h);
-    ctx.fillStyle = '#378c4c';
-    const s = stripe || 40, off = ((scroll || 0) % (s * 2) + s * 2) % (s * 2);
-    for (let x = -off; x < W; x += s * 2) ctx.fillRect(x, y, s, h);
+    const Y = q(y), Hh = q(h), st = Math.max(4, q(stripe || 36)), off = Math.round(q(scroll || 0));
+    fillP(ctx, '#3f9050', 0, Y, PW, Hh);
+    for (let x = -(off % (st * 2)); x < PW; x += st * 2) fillP(ctx, '#4a9e5c', x, Y, st, Hh);
+    ctx.fillStyle = '#367f45';
+    for (let i = 0; i < 40; i++) {
+      const gx = ((i * 53 - off) % PW + PW) % PW, gy = Y + 2 + (i * 29) % Math.max(1, Hh - 3);
+      ctx.fillRect(gx, gy, 1, 1); ctx.fillRect(gx + 1, gy - 1, 1, 1);
+    }
   }
-  function dirt(ctx, x, y, w, h) {
-    const g = ctx.createLinearGradient(0, y, 0, y + h);
-    g.addColorStop(0, '#d39a5e'); g.addColorStop(1, '#bf844a');
-    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  function dirt(ctx, x, y, w, h, scroll) {
+    const X = q(x), Y = q(y), Ww = q(w), Hh = q(h), off = Math.round(q(scroll || 0));
+    fillP(ctx, '#c98d52', X, Y, Ww, Hh);
+    for (let i = 0; i < Ww * Hh / 18; i++) {
+      const dx = (((i * 37 - off) % Ww) + Ww) % Ww, dy = (i * 17) % Hh;
+      fillP(ctx, i % 3 ? '#b57a43' : '#dca06a', X + dx, Y + dy, 1, 1);
+    }
   }
+  function shadow(ctx, x, y, rx, alpha) { ellipseP(ctx, q(x), q(y), Math.max(1, rx / 2), Math.max(1, rx / 8), `rgba(0,0,0,${alpha || 0.22})`); }
 
-  // ---------- 전광판 점수판 ----------
-  // pips: 5개 결과 배열 (true 성공 / false 실패 / null 아직), score: 현재 점수
+  // ---------- 전광판 ----------
   function scoreboard(ctx, title, pips, score, level) {
-    ctx.fillStyle = '#10131b'; ctx.fillRect(0, 0, W, 30);
-    ctx.fillStyle = RED; ctx.fillRect(0, 28, W, 2);
-    text(ctx, title, 12, 20, 13, '#fff', 'left', 800);
-    // 시도 표시등
-    const n = pips.length, gap = 18, x0 = W / 2 - (n - 1) * gap / 2;
-    for (let i = 0; i < n; i++) {
-      const p = pips[i];
-      ctx.fillStyle = p === true ? '#3ddc84' : p === false ? '#ff4d5e' : '#3a4152';
-      ctx.beginPath(); ctx.arc(x0 + i * gap, 15, 5.5, 0, Math.PI * 2); ctx.fill();
-      if (p === true || p === false) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(x0 + i * gap - 1.5, 13, 1.8, 0, Math.PI * 2); ctx.fill(); }
-    }
-    // LED 점수
-    rr(ctx, W - 118, 5, 64, 20, 4); ctx.fillStyle = '#000'; ctx.fill();
-    ctx.font = `700 15px "Courier New", monospace`; ctx.textAlign = 'right'; ctx.fillStyle = '#ffd23f';
-    ctx.fillText(String(Math.round(score * 10) / 10), W - 60, 20);
-    text(ctx, `Lv.${level}`, W - 10, 20, 12, '#9aa3b5', 'right', 700);
+    fillP(ctx, '#12151d', 0, 0, PW, 15); fillP(ctx, '#1f2533', 0, 13, PW, 1); fillP(ctx, RED, 0, 14, PW, 2);
+    text(ctx, title, 10, 22, 12, '#fff', 'left');
+    const n = pips.length, px0 = PW / 2 - (n * 8 - 3) / 2;
+    pips.forEach((p, i) => {
+      const x = Math.round(px0 + i * 8);
+      fillP(ctx, '#000', x - 1, 4, 7, 7);
+      fillP(ctx, p === true ? '#3ddc84' : p === false ? '#ff4d5e' : '#3a4152', x, 5, 5, 5);
+      if (p !== null) fillP(ctx, 'rgba(255,255,255,0.6)', x, 5, 2, 1);
+    });
+    fillP(ctx, '#000', 176, 2, 32, 11); fillP(ctx, '#2b3345', 176, 12, 32, 1);
+    text(ctx, String(score), 410, 22, 12, '#ffd23f', 'right');
+    text(ctx, `Lv.${level}`, 470, 22, 12, '#9aa3b5', 'right');
   }
 
-  // ---------- 물건 ----------
+  // ---------- 공·글러브·소품 ----------
   function ball(ctx, x, y, r, spin) {
-    r = r || 7;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(spin || 0);
-    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#dcdcdc');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#d4283c'; ctx.lineWidth = Math.max(1, r / 6);
-    ctx.beginPath(); ctx.arc(-r * 1.1, 0, r * 0.85, -0.75, 0.75); ctx.stroke();
-    ctx.beginPath(); ctx.arc(r * 1.1, 0, r * 0.85, Math.PI - 0.75, Math.PI + 0.75); ctx.stroke();
-    ctx.restore();
-  }
-  function shadow(ctx, x, y, rx, alpha) {
-    ctx.fillStyle = `rgba(0,0,0,${alpha == null ? 0.22 : alpha})`;
-    ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // 공 궤적 (최근 위치들)
-  function trail(ctx, pts, r) {
-    for (let i = 0; i < pts.length; i++) {
-      const a = (i + 1) / pts.length;
-      ctx.fillStyle = `rgba(255,255,255,${a * 0.35})`;
-      ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, (r || 6) * a, 0, Math.PI * 2); ctx.fill();
+    const cx = q(x), cy = q(y), R = Math.max(1, Math.round(r / 2));
+    if (R <= 1) { fillP(ctx, '#fff', cx - 1, cy - 1, 2, 2); fillP(ctx, '#b9bec8', cx, cy, 1, 1); return; }
+    ctx.fillStyle = INK;
+    for (let dy = -R - 1; dy <= R + 1; dy++) for (let dx = -R - 1; dx <= R + 1; dx++) if (dx * dx + dy * dy <= (R + 0.9) ** 2 && dx * dx + dy * dy > (R + 0.1) ** 2 - 0.2) ctx.fillRect(cx + dx, cy + dy, 1, 1);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const d = dx * dx + dy * dy;
+      if (d > (R + 0.1) ** 2) continue;
+      ctx.fillStyle = (dx + dy > R * 0.6) ? '#d5d9e0' : '#ffffff';
+      ctx.fillRect(cx + dx, cy + dy, 1, 1);
+    }
+    if (R >= 2) {
+      const k = Math.cos(spin || 0) > 0 ? 1 : -1;
+      ctx.fillStyle = '#d0312d';
+      for (let dy = -R + 1; dy <= R - 1; dy++) {
+        const sx = Math.round(R * 0.55 - (dy * dy) / (R * 2));
+        ctx.fillRect(cx + k * sx, cy + dy, 1, 1);
+        if (R > 3) ctx.fillRect(cx - k * sx, cy + dy, 1, 1);
+      }
     }
   }
-  function glove(ctx, x, y, s, angle) {
-    s = s || 1;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(angle || 0); ctx.scale(s, s);
-    ctx.fillStyle = '#8a4b22';
-    ctx.beginPath(); ctx.moveTo(-16, 8); ctx.quadraticCurveTo(-20, -10, -10, -16); ctx.quadraticCurveTo(0, -22, 10, -16);
-    ctx.quadraticCurveTo(20, -10, 16, 8); ctx.quadraticCurveTo(0, 16, -16, 8); ctx.fill();
-    ctx.fillStyle = '#a8612f';
-    ctx.beginPath(); ctx.ellipse(0, -2, 9, 10, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#5c2f12'; ctx.lineWidth = 1.5;
-    for (let i = -8; i <= 8; i += 4) { ctx.beginPath(); ctx.moveTo(i, -15); ctx.lineTo(i * 0.8, -6); ctx.stroke(); }
-    ctx.restore();
+  function trail(ctx, pts, r) {
+    pts.forEach((p, i) => { const s = Math.max(1, Math.round(r / 2 * (1 - i / pts.length))); fillP(ctx, `rgba(255,255,255,${0.5 - i * 0.12})`, q(p.x) - s / 2, q(p.y) - s / 2, s, s); });
   }
+  const GLOVE = ['.b.b.b...', 'bBbBbBb..', 'bBBBBBBb.', 'bBBBBBBBb', 'bBBbbBBBb', 'bBBBBBBb.', '.bBBBBb..', '..bbbb...'];
+  const GLOVE_PAL = { B: '#b8722e', b: '#7a4518' };
+  function glove(ctx, x, y, s) {
+    const sc = Math.max(1, Math.round(s || 1));
+    stamp(ctx, sprite(GLOVE, GLOVE_PAL), q(x), q(y) + 5 * sc, { scale: sc });
+  }
+  const BIRD = [['K.....K', '.K...K.', '..KKK..'], ['..KKK..', '.K...K.', 'K.....K']];
+  function bird(ctx, x, y, t) { stamp(ctx, sprite(BIRD[Math.floor(t / 120) % 2], { K: '#2b3345' }, { outline: false }), q(x), q(y)); }
+  const CAN = ['GGGGGG', 'RRRRRR', 'RRRRRR', 'RWWWWR', 'RRRRRR', 'RRRRRR', 'RRRRRR', 'RRRRRR', 'GGGGGG'];
+  const CAN_SIDE = CAN[0].split('').map((_, x) => CAN.map(r => r[x]).join(''));
+  function can(ctx, x, y, spin) {
+    const side = Math.floor(spin * 2) % 2;
+    const cv = sprite(side ? CAN_SIDE : CAN, { G: '#d7dde5', R: RED, W: '#ffffff' });
+    stamp(ctx, cv, q(x), q(y) + Math.round(cv.height / 2));
+  }
+  const POOP = ['..W..', '.WWW.', '.WWW.', 'WWgWW', 'WWWWW', '.WWW.'];
+  function poop(ctx, x, y) { stamp(ctx, sprite(POOP, { W: '#f3f3ee', g: '#8f9a7a' }), q(x), q(y) + 4); }
 
-  // ---------- 캐릭터 ----------
-  // 옆모습 선수. o: { facing: 1|-1, pose: 'stand'|'run'|'throw'|'jump'|'stumble', t: 애니메이션 값, s: 크기, helmet: true면 헬멧, cap 기본 }
+  // ---------- 선수 (옆모습) ----------
+  const HEAD_CAP = ['..RRRR...', '.RRWRRR..', '.RRRRRRRR', '.sSSSSS..', '.sSSSKS..', '.sSSSSSS.', '..SSSSS..', '...SSS...'];
+  const HEAD_HELMET = ['..RRRRR..', '.RRRRRRR.', 'RRRRRRRRR', 'rrSSSSS..', 'rrSSSKS..', '.rSSSSSS.', '..SSSSS..', '...SSS...'];
+  const HEAD_MINI = ['RRRR.', 'RRRRR', 'SSSK.', 'SSSS.', '.SS..'];
   function player(ctx, x, y, o) {
     o = o || {};
-    const f = o.facing || 1, s = o.s || 1, t = o.t || 0, pose = o.pose || 'stand';
-    ctx.save(); ctx.translate(x, y); ctx.scale(s * f, s);
-    if (pose === 'stumble') ctx.rotate(0.45);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // 다리: 허벅지 + 정강이 (무릎이 굽혀짐). a = 허벅지 각도(+는 뒤로), k = 무릎 굽힘
-    const cap = o.dark ? '#1b1f2a' : RED, capD = o.dark ? '#000' : RED_D, pants = o.dark ? ['#3a3f4b', '#2b2f39'] : ['#e9ecf2', '#cfd5df'];
-    const shirt = o.dark ? '#3a3f4b' : '#f7f8fb', arms = o.dark ? ['#454b58', '#353a45'] : ['#f4f6fa', '#dfe3ea'];
+    const f = o.facing || 1, s = o.s || 1, t = o.t || 0, pose = o.pose || 'stand', mini = s < 0.65;
+    const X = q(x), Y = q(y), sc = mini ? Math.max(0.45, s) : s;
+    const cap = o.dark ? '#2a2d36' : RED, capD = o.dark ? '#121419' : RED_D;
+    const shirt = o.dark ? '#454b58' : '#f7f8fb', shirtD = o.dark ? '#353a45' : '#dfe3ea';
+    const pants = o.dark ? '#3d424e' : '#e9ecf2', pantsD = o.dark ? '#2e323c' : '#cdd3dd';
+    const legW = mini ? 1 : s >= 1.2 ? 4 : 3, armW = mini ? 1 : 2, OL = !mini;
+    const lean = pose === 'stumble' ? 3 * f : 0;
+    // 다리 각도 [허벅지, 무릎] (+는 뒤로)
     let L1 = [0, 0], L2 = [0, 0];
     if (pose === 'run' || pose === 'stumble') {
       const legAt = ph => [Math.sin(ph) * 0.75, 0.15 + Math.max(0, -Math.cos(ph)) * 1.3];
@@ -147,83 +255,81 @@
     }
     if (pose === 'jump') { L1 = [-0.9, 1.5]; L2 = [0.35, 1.0]; }
     if (pose === 'throw') { const k = Math.min(1, t * 1.5); L1 = [-0.7 * k, 0.35]; L2 = [0.15 + 0.5 * k, 0.5]; }
+    const hip = [X, Y - 14 * sc];
+    const seg = (p, a, len) => [p[0] - Math.sin(a) * len * f, p[1] + Math.cos(a) * len];
     const leg = (L, front) => {
-      ctx.save(); ctx.translate(0, -26); ctx.rotate(L[0]);
-      ctx.strokeStyle = front ? pants[0] : pants[1]; ctx.lineWidth = 8;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 11); ctx.stroke();
-      ctx.translate(0, 11); ctx.rotate(L[1]);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 5); ctx.stroke();
-      ctx.strokeStyle = cap; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(0, 11); ctx.stroke(); // 스타킹
-      ctx.translate(0, 11); ctx.rotate(-L[0] - L[1]); // 신발은 땅과 나란히
-      ctx.fillStyle = INK; rr(ctx, -4, -1, 11, 5, 2); ctx.fill();
-      ctx.restore();
+      const knee = seg(hip, L[0], 6 * sc), foot = seg(knee, L[0] + L[1], 6 * sc), mid = seg(knee, L[0] + L[1], 2 * sc);
+      if (OL) {
+        lineP(ctx, hip[0], hip[1], knee[0], knee[1], legW + 2, INK); lineP(ctx, knee[0], knee[1], foot[0], foot[1], legW + 2, INK);
+        fillP(ctx, INK, Math.round(foot[0]) - (f > 0 ? 2 : 3), Math.round(foot[1]) - 1, 6, 4);
+      }
+      lineP(ctx, hip[0], hip[1], knee[0], knee[1], legW, front ? pants : pantsD);
+      lineP(ctx, knee[0], knee[1], mid[0], mid[1], legW, front ? pants : pantsD);
+      lineP(ctx, mid[0], mid[1], foot[0], foot[1], legW, front ? cap : capD);
+      fillP(ctx, INK, Math.round(foot[0]) - (f > 0 ? 1 : 2), Math.round(foot[1]), mini ? 2 : 4, mini ? 1 : 2);
     };
-    leg(L2, false);
-    // 뒤팔
-    const armBack = pose === 'throw' ? -2.4 + t * 3.6 : pose === 'run' ? -Math.sin(t) * 0.9 : pose === 'jump' ? -2.2 : 0.3;
+    const sh = [X + lean + f * 0, Y - 24 * sc + (lean ? 2 : 0)];
     const arm = (a, front) => {
-      ctx.save(); ctx.translate(2, -46); ctx.rotate(a);
-      ctx.strokeStyle = front ? arms[0] : arms[1]; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 12); ctx.stroke();
-      ctx.strokeStyle = SKIN; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(0, 19); ctx.stroke();
-      ctx.restore();
+      const el = seg(sh, a, 5 * sc), hand = seg(sh, a, 9 * sc);
+      if (OL) lineP(ctx, sh[0], sh[1], hand[0], hand[1], armW + 2, INK);
+      lineP(ctx, sh[0], sh[1], el[0], el[1], armW, front ? shirt : shirtD);
+      lineP(ctx, el[0], el[1], hand[0], hand[1], armW, SKIN);
+      return hand;
     };
+    const armBack = pose === 'throw' ? -2.4 + t * 3.6 : pose === 'run' ? -Math.sin(t) * 0.9 : pose === 'jump' ? -2.2 : pose === 'stumble' ? -2.6 : pose === 'bat' ? -1.2 : 0.3;
+    const armFront = pose === 'throw' ? 0.9 - t * 1.2 : pose === 'run' ? Math.sin(t) * 0.9 : pose === 'jump' ? -2.6 : pose === 'stumble' ? -2.0 : pose === 'bat' ? -1.0 : -0.2;
+    leg(L2, false);
     arm(armBack, false);
-    // 몸통 (유니폼)
-    ctx.fillStyle = shirt; rr(ctx, -9, -52, 19, 28, 6); ctx.fill();
-    ctx.strokeStyle = '#d6dbe4'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = cap; ctx.fillRect(-9, -30, 19, 4); // 벨트
-    ctx.fillStyle = cap; ctx.fillRect(-1, -50, 2, 20); // 단추 줄
+    // 몸통
+    const tw = Math.max(3, Math.round(9 * sc)), th = Math.round(12 * sc) + 1, tx = Math.round(X + lean - tw / 2 + (f > 0 ? 0.5 : -0.5)), ty = Math.round(Y - 26 * sc);
+    if (OL) fillP(ctx, INK, tx - 1, ty - 1, tw + 2, th + 1);
+    fillP(ctx, shirt, tx, ty, tw, th - 1);
+    fillP(ctx, shirtD, f > 0 ? tx : tx + tw - 1, ty, 1, th - 1);
+    fillP(ctx, cap, tx, ty + th - 3, tw, 1); // 벨트
+    if (!mini) fillP(ctx, cap, f > 0 ? tx + tw - 3 : tx + 2, ty + 1, 1, th - 5); // 단추 줄
     leg(L1, true);
     // 머리
-    ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(1, -61, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = SKIN_D; ctx.beginPath(); ctx.arc(-6, -60, 3, 0, Math.PI * 2); ctx.fill(); // 귀
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(6, -62, 1.4, 0, Math.PI * 2); ctx.fill(); // 눈
-    // 모자 / 헬멧
-    ctx.fillStyle = cap;
-    if (o.helmet) {
-      ctx.beginPath(); ctx.arc(1, -63, 10.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
-      ctx.fillStyle = capD; ctx.beginPath(); ctx.arc(-5, -60, 5, 0, Math.PI * 2); ctx.fill(); // 귀 덮개
-      ctx.fillStyle = cap; rr(ctx, 4, -65, 13, 4, 2); ctx.fill();
-    } else {
-      ctx.beginPath(); ctx.arc(1, -64, 9.5, Math.PI, Math.PI * 2); ctx.fill();
-      rr(ctx, 4, -66, 12, 3.5, 1.5); ctx.fill();
-      ctx.fillStyle = o.dark ? '#5a6070' : '#fff'; ctx.beginPath(); ctx.arc(0, -69, 2.4, 0, Math.PI * 2); ctx.fill(); // 모자 로고 자리
-    }
-    // 앞팔
-    const armFront = pose === 'throw' ? 0.9 - t * 1.2 : pose === 'run' ? Math.sin(t) * 0.9 : pose === 'jump' ? -2.6 : -0.2;
-    arm(armFront, true);
-    if (o.glove) glove(ctx, 2 + Math.sin(armFront) * -18, -46 + Math.cos(armFront) * 18, 0.55);
-    ctx.restore();
+    const map = mini ? HEAD_MINI : o.helmet ? HEAD_HELMET : HEAD_CAP;
+    const pal = { R: cap, r: capD, W: o.dark ? '#6a7080' : '#ffffff', S: SKIN, s: SKIN_D, K: INK };
+    const hv = sprite(map, pal, { flip: f < 0, outline: OL });
+    const hx = X + lean + (mini ? 0 : f * 1);
+    stamp(ctx, hv, hx, ty + (OL ? 2 : 1));
+    const hand = arm(armFront, true);
+    return { hand };
   }
 
-  // 앞모습 포수 (블로킹). dive: -1 왼쪽, 0 가운데, 1 오른쪽, k: 0~1 동작 정도
-  function catcher(ctx, x, y, dive, k) {
-    const lean = (dive || 0) * (k || 0);
-    ctx.save(); ctx.translate(x + lean * 40, y); ctx.rotate(lean * 0.5);
-    ctx.lineCap = 'round';
-    // 무릎 보호대(다리)
-    ctx.strokeStyle = '#2b3345'; ctx.lineWidth = 12;
-    ctx.beginPath(); ctx.moveTo(-14, -10); ctx.lineTo(-26, 12); ctx.moveTo(14, -10); ctx.lineTo(26, 12); ctx.stroke();
-    ctx.strokeStyle = RED; ctx.lineWidth = 10;
-    ctx.beginPath(); ctx.moveTo(-22, 4); ctx.lineTo(-27, 14); ctx.moveTo(22, 4); ctx.lineTo(27, 14); ctx.stroke();
-    // 몸 + 가슴 보호대
-    ctx.fillStyle = '#eef1f6'; rr(ctx, -22, -46, 44, 40, 12); ctx.fill();
-    ctx.fillStyle = '#2b3345'; rr(ctx, -17, -44, 34, 34, 10); ctx.fill();
-    ctx.strokeStyle = '#46516a'; ctx.lineWidth = 2;
-    for (let i = -34; i < -12; i += 7) { ctx.beginPath(); ctx.moveTo(-14, i); ctx.lineTo(14, i); ctx.stroke(); }
-    // 팔과 미트
-    ctx.strokeStyle = '#eef1f6'; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(-20, -36); ctx.lineTo(-30, -18); ctx.moveTo(20, -36); ctx.lineTo(28, -20); ctx.stroke();
-    glove(ctx, -2, -6, 0.9);
-    // 헬멧 + 마스크
-    ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(0, -60, 15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = RED_D; ctx.beginPath(); ctx.arc(0, -60, 15, 0.2, Math.PI - 0.2); ctx.fill();
-    ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(0, -57, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#1b1f2a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-10, -60); ctx.lineTo(10, -60); ctx.moveTo(-10, -55); ctx.lineTo(10, -55); ctx.moveTo(-8, -50); ctx.lineTo(8, -50);
-    ctx.moveTo(0, -64); ctx.lineTo(0, -48); ctx.stroke();
-    ctx.restore();
+  // ---------- 포수 (앞모습, 블로킹) ----------
+  const CATCHER = [
+    '.......RRRRRRRR.......',
+    '.....RRRRRRRRRRRR.....',
+    '....RRRRRRRRRRRRRR....',
+    '....rRGGGGGGGGGGRr....',
+    '....rRGSSGGGGSSGRr....',
+    '....rRGGGGGGGGGGRr....',
+    '.....RGGSSSSSSGGR.....',
+    '.......GGGGGGGG.......',
+    '...LLLNNNNNNNNNNLLL...',
+    '..LLLNNNNNNNNNNNNLLL..',
+    '..LLNNNNnNNNNnNNNNLL..',
+    '..SSNNNNNNNNNNNNNNSS..',
+    '..SSNNNNnNNNNnNNNNSS..',
+    '..SS.NNNNNNNNNNNN.SS..',
+    '...LLLNNNNNNNNNNLLL...',
+    '..LLLLLLL....LLLLLLL..',
+    '.RRRRRLL......LLRRRRR.',
+    '.RRRRRR........RRRRRR.',
+    '.rRRRRR........RRRRRr.',
+    '.rRRRRR........RRRRRr.',
+    '.KKKKKK........KKKKKK.',
+  ];
+  const CATCHER_PAL = { R: RED, r: RED_D, G: '#5b6273', S: SKIN, N: '#24304a', n: '#3a4a6b', L: '#cfd5df', K: INK };
+  function catcher(ctx, x, y, dive, k, scale) {
+    dive = dive || 0; k = k || 0; const sc = scale || 2;
+    const cv = sprite(CATCHER, CATCHER_PAL);
+    const shift = Math.round(dive * k * 8), shear = dive * k * 0.6;
+    stamp(ctx, cv, q(x) + shift * sc - Math.round(shear * cv.height * 0.5) * sc, q(y), { shear, scale: sc });
+    const gx = x + dive * k * 40 * sc, gy = dive ? y - 16 * sc + k * 4 * sc : y - 18 * sc + k * 8 * sc;
+    glove(ctx, gx, gy, sc);
   }
 
   // ---------- 효과 ----------
@@ -233,33 +339,39 @@
       burst(x, y, color, n, speed) {
         for (let i = 0; i < (n || 14); i++) {
           const a = Math.random() * Math.PI * 2, v = (speed || 0.12) * (0.4 + Math.random());
-          parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.05, life: 1, color: color || '#ffd23f', r: 1.5 + Math.random() * 2.5 });
+          parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.05, life: 1, color: color || '#ffd23f', r: Math.random() < 0.4 ? 2 : 1 });
         }
       },
       dust(x, y, n) {
-        for (let i = 0; i < (n || 8); i++) parts.push({ x, y, vx: (Math.random() - 0.5) * 0.12, vy: -Math.random() * 0.06, life: 0.8, color: 'rgba(214,170,120,0.9)', r: 2 + Math.random() * 3, dust: true });
+        for (let i = 0; i < (n || 8); i++) parts.push({ x, y, vx: (Math.random() - 0.5) * 0.12, vy: -Math.random() * 0.06, life: 0.8, color: Math.random() < 0.5 ? '#d6aa78' : '#b98a5a', r: 2, dust: true });
       },
-      pop(s, x, y, color, size) { pops.push({ s, x, y, color: color || '#ffd23f', size: size || 20, t: 0 }); },
+      pop(s, x, y, color, size) { pops.push({ s, x, y, color: color || '#ffd23f', size: size || 24, t: 0 }); },
       draw(ctx, dt) {
         for (let i = parts.length - 1; i >= 0; i--) {
           const p = parts[i];
           p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.dust ? 0.00005 : 0.00025) * dt; p.life -= dt / (p.dust ? 700 : 600);
           if (p.life <= 0) { parts.splice(i, 1); continue; }
-          ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color;
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (p.dust ? 2 - p.life : 1), 0, Math.PI * 2); ctx.fill();
+          const sz = p.dust ? (p.life > 0.4 ? 2 : 1) : p.r;
+          fillP(ctx, p.color, q(p.x), q(p.y), sz, sz);
         }
-        ctx.globalAlpha = 1;
         for (let i = pops.length - 1; i >= 0; i--) {
           const p = pops[i]; p.t += dt;
           if (p.t > 900) { pops.splice(i, 1); continue; }
-          const k = p.t / 900, scale = k < 0.15 ? 0.6 + k / 0.15 * 0.5 : 1.1 - Math.min(0.1, (k - 0.15));
-          ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-          label(ctx, p.s, p.x, p.y - k * 26, Math.round(p.size * scale), p.color);
+          const k = p.t / 900;
+          textAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+          label(ctx, p.s, p.x, p.y - Math.round(k * 13) * 2, p.size, p.color);
+          textAlpha = 1;
         }
-        ctx.globalAlpha = 1;
       },
     };
   }
 
-  root.GameArt = { W, H, RED, label, text, rr, sky, clouds, stands, grass, dirt, scoreboard, ball, shadow, trail, glove, player, catcher, createFx, seeded };
+  // 폰트 미리 불러오기 (첫 화면에서 글자가 늦게 바뀌는 것 방지)
+  if (root.document && document.fonts && document.fonts.load) document.fonts.load(`700 12px Galmuri11`).catch(() => {});
+
+  root.GameArt = {
+    W, H, PW, PH, RED, INK, q, begin, flush, text, label, rect, frame, line, ellipse, ring, poly,
+    sprite, stamp, sky, clouds, stands, grass, dirt, shadow, scoreboard, ball, trail, glove, bird, can, poop,
+    player, catcher, createFx, seeded, fillP, lineP,
+  };
 })(this);

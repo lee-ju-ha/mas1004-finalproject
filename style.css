@@ -78,3 +78,7 @@ canvas { width: 100%; height: auto; display: block; border-radius: 12px; backgro
 :root[data-theme="dark"] { --bg: #14171f; --card: #1d2230; --ink: #eef0f5; --muted: #9aa3b2; --accent: #7c9cff; --line: #2d3445; }
 :root[data-theme="dark"] .choice.selected, :root[data-theme="dark"] .tag { background: #26304d; }
 :root[data-theme="dark"] .coach { background: #2b2618; }
+
+/* 미니게임 도트 글꼴 (Galmuri, OFL 라이선스: fonts/Galmuri-OFL.md) */
+@font-face { font-family: 'Galmuri11'; src: url('fonts/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+canvas { image-rendering: pixelated; }
