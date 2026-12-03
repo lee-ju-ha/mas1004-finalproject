@@ -7,8 +7,8 @@
     WEEKS: 4,
     DAYS_PER_WEEK: 7,        // 7일째는 휴식일
     MAX_LEVEL: 10,
-    XP_PER_LEVEL: 20,
-    BASE_XP: 10,
+    XP_PER_LEVEL: 12,
+    MAX_SCORE: 50,         // 미니게임 만점 (5번 × 10점)
     TRAIN_FATIGUE: 15,       // 일반 훈련 피로
     STAMINA_TRAIN_FATIGUE: 5,// 체력 단련 피로
     NIGHT_RECOVERY: 5,       // 매일 밤 회복
@@ -31,11 +31,10 @@
   function isRestDay(day) { return dayOfWeek(day) === RULES.DAYS_PER_WEEK - 1; }
   function isCampOver(state) { return state.day > TOTAL_DAYS; }
 
-  function gradeOf(score) {
-    if (score >= 80) return { key: 'perfect', label: '퍼펙트', mult: 1.5 };
-    if (score >= 50) return { key: 'good', label: '굿', mult: 1.0 };
-    return { key: 'poor', label: '아쉬움', mult: 0.6 };
-  }
+  const round1 = v => Math.round(v * 10) / 10; // 소수점 첫째 자리
+
+  // 미니게임 점수(0~50) ÷ 5 = 기본 경험치(0~10)
+  function baseXp(score) { return round1(clamp(score, 0, RULES.MAX_SCORE) / 5); }
 
   function fatigueMult(fatigue) {
     if (fatigue >= 70) return 0.5;
@@ -52,27 +51,27 @@
     return n;
   }
 
-  // 미니게임 점수(0~100)로 훈련 적용. 새 상태와 결과 요약 반환.
+  // 미니게임 점수(0~50)로 훈련 적용. 새 상태와 결과 요약 반환.
   function applyTraining(state, stat, score) {
     if (!(stat in state.levels)) throw new Error('stat not for this position: ' + stat);
     if (isRestDay(state.day) || isCampOver(state)) throw new Error('no training today');
-    score = clamp(Math.round(score), 0, 100);
-    const grade = gradeOf(score);
+    score = round1(clamp(score, 0, RULES.MAX_SCORE));
+    const base = baseXp(score);
     const fMult = fatigueMult(state.fatigue);
     const repeatMult = streakOf(state, stat) >= 2 ? 0.8 : 1.0; // 3일 연속부터 효율 감소
-    const xpGain = Math.round(RULES.BASE_XP * grade.mult * fMult * repeatMult);
+    const xpGain = round1(base * fMult * repeatMult);
 
     const s = structuredCloneSafe(state);
-    s.xp[stat] += xpGain;
+    s.xp[stat] = round1(s.xp[stat] + xpGain);
     s.counts[stat] += 1;
     const staminaLv = s.levels.stamina || 1;
     const addF = stat === 'stamina'
       ? RULES.STAMINA_TRAIN_FATIGUE
       : Math.max(8, RULES.TRAIN_FATIGUE - (staminaLv - 1));
     s.fatigue = clamp(s.fatigue + addF - RULES.NIGHT_RECOVERY, 0, 100);
-    s.history.push({ day: s.day, stat, score, grade: grade.key, xpGain });
+    s.history.push({ day: s.day, stat, score, xpGain });
     s.day += 1;
-    return { state: s, result: { stat, score, grade, xpGain, fatigueMult: fMult, repeatMult } };
+    return { state: s, result: { stat, score, baseXp: base, xpGain, fatigueMult: fMult, repeatMult } };
   }
 
   // 휴식일: 피로 회복 + 주간 레벨업
@@ -84,7 +83,7 @@
     for (const stat of Object.keys(s.levels)) {
       gains[stat] = 0;
       while (s.xp[stat] >= RULES.XP_PER_LEVEL && s.levels[stat] < RULES.MAX_LEVEL) {
-        s.xp[stat] -= RULES.XP_PER_LEVEL;
+        s.xp[stat] = round1(s.xp[stat] - RULES.XP_PER_LEVEL);
         s.levels[stat] += 1;
         gains[stat] += 1;
       }
@@ -93,7 +92,7 @@
     s.fatigue = clamp(s.fatigue - RULES.REST_RECOVERY, 0, 100);
     const weekHistory = s.history.filter(h => weekOf(h.day) === week);
     const report = { week, gains, levels: { ...s.levels }, trainings: weekHistory.length,
-      perfects: weekHistory.filter(h => h.grade === 'perfect').length };
+      avgScore: weekHistory.length ? round1(weekHistory.reduce((a, h) => a + h.score, 0) / weekHistory.length) : 0 };
     s.weekReports.push(report);
     s.day += 1;
     return { state: s, report };
@@ -281,7 +280,7 @@
     const most = stats.slice().sort((a, b) => cnt[b] - cnt[a])[0];
     const least = stats.slice().sort((a, b) => cnt[a] - cnt[b])[0];
     const msgs = [];
-    if (report.perfects >= 3) msgs.push(`이번 주 퍼펙트가 ${report.perfects}번! 집중력이 아주 좋았어.`);
+    if (report.avgScore >= 40) msgs.push(`이번 주 평균 ${report.avgScore}점! 집중력이 아주 좋았어.`);
     else msgs.push(`이번 주는 ${STATS[most].training}에 가장 공을 들였구나.`);
     if (cnt[least] === 0) msgs.push(`${STATS[least].training}은 한 번도 안 했던데, 다음 주엔 조금 챙겨 보자.`);
     if (state.fatigue >= 40) msgs.push('피로가 많이 쌓였어. 체력 단련으로 몸 관리를 해 두는 게 좋겠다.');
@@ -292,7 +291,7 @@
 
   const Logic = {
     RULES, TOTAL_DAYS, DAY_NAMES, clamp, newPlayer, weekOf, dayOfWeek, isRestDay, isCampOver,
-    gradeOf, fatigueMult, applyTraining, restAndLevelUp, simulateOpeningGame, fallbackCommentary,
+    baseXp, fatigueMult, applyTraining, restAndLevelUp, simulateOpeningGame, fallbackCommentary,
     lineSummary, trainingVector, matchPlayer, fallbackMatchReason, fallbackCoach,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logic;

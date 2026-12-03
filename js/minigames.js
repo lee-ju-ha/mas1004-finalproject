@@ -1,4 +1,4 @@
-// 훈련 미니게임 7종. 각 게임은 0~100 점수를 돌려준다.
+// 훈련 미니게임. 모두 5번 하고, 1번에 10점씩 총 50점 만점 점수를 돌려준다.
 // 조작: 스페이스바/클릭(탭) = 액션, 방향키 또는 마우스 이동 = 이동
 (function (root) {
   const W = 480, H = 320;
@@ -46,7 +46,7 @@
         flash = { until: now + 900, kmh, v, start: now };
         if (throws.length >= TOTAL) this.doneAt = now + 900;
       },
-      score() { return throws.reduce((a, b) => a + b, 0) / TOTAL; },
+      score() { return throws.reduce((a, b) => a + b / 10, 0); }, // 게이지 % ÷ 10 = 1구당 0~10점
       draw(ctx, now) {
         bg(ctx, '#3a6b8c');
         hud(ctx, `투구 ${Math.min(throws.length + 1, TOTAL)}/${TOTAL}`, `Lv.${level}`);
@@ -98,9 +98,9 @@
         const inZone = col >= 0 && col < 3 && row >= 0 && row < 3;
         const tc = target % 3, tr = Math.floor(target / 3);
         let pts = 0, label = '볼!';
-        if (inZone && col === tc && row === tr) { pts = 20; label = '정확히 꽂혔다!'; }
-        else if (inZone && Math.abs(col - tc) <= 1 && Math.abs(row - tr) <= 1) { pts = 10; label = '아깝다! 스트라이크'; }
-        else if (inZone) { pts = 5; label = '스트라이크'; }
+        if (inZone && col === tc && row === tr) { pts = 10; label = '정확히 꽂혔다! +10'; }
+        else if (inZone && Math.abs(col - tc) <= 1 && Math.abs(row - tr) <= 1) { pts = 5; label = '아깝다! 스트라이크 +5'; }
+        else if (inZone) { pts = 2.5; label = '스트라이크 +2.5'; }
         points += pts; pitches++;
         mark = { x: p.x, y: p.y, label, until: now + 800 };
         if (pitches >= TOTAL) this.doneAt = now + 800;
@@ -148,11 +148,11 @@
         if (!best) return;
         const d = Math.abs(now - best.t);
         best.j = d <= perfectW ? 'perfect' : 'good';
-        last = { label: best.j === 'perfect' ? '퍼펙트!' : '굿', until: now + 400 };
+        last = { label: best.j === 'perfect' ? '정확! +10' : '+6', until: now + 400 };
       },
       score() {
         const p = beats.filter(b => b.j === 'perfect').length, g = beats.filter(b => b.j === 'good').length;
-        return (p + g * 0.6) / BEATS * 100;
+        return p * 10 + g * 6;
       },
       draw(ctx, now) {
         bg(ctx, '#c58b4c');
@@ -196,12 +196,12 @@
       judge(now, diff) {
         let label, pts;
         if (diff === null) { label = '스트라이크 (루킹)'; pts = 0; }
-        else if (Math.abs(diff) <= perfectW) { label = '홈런!!'; pts = 20; }
-        else if (Math.abs(diff) <= goodW) { label = '안타!'; pts = 14; }
-        else if (Math.abs(diff) <= 220) { label = diff < 0 ? '파울 (빨랐다)' : '파울 (늦었다)'; pts = 4; }
+        else if (Math.abs(diff) <= perfectW) { label = '홈런!! +10'; pts = 10; }
+        else if (Math.abs(diff) <= goodW) { label = '안타! +7'; pts = 7; }
+        else if (Math.abs(diff) <= 220) { label = diff < 0 ? '파울 (빨랐다) +2' : '파울 (늦었다) +2'; pts = 2; }
         else { label = '헛스윙'; pts = 0; }
         points += pts; n++;
-        res = { label, until: now + 900, hit: pts >= 14 };
+        res = { label, until: now + 900, hit: pts >= 7 };
         pitch = null;
       },
       action(now) {
@@ -209,7 +209,7 @@
         pitch.swung = true; swingAt = now;
         this.judge(now, now - pitch.ideal);
       },
-      score() { return Math.min(100, points); },
+      score() { return points; },
       draw(ctx, now) {
         bg(ctx, '#2f7d4a');
         hud(ctx, `${Math.min(n + 1, TOTAL)}/${TOTAL}구  점수 ${points}`, `Lv.${level}`);
@@ -265,8 +265,8 @@
         else if (hole !== c.hole) res = { ok: false, label: '엉뚱한 곳!', until: now + 600 };
         else {
           const quick = now - c.t0 < show * 0.45;
-          points += quick ? 20 : 14;
-          res = { ok: true, label: quick ? '빠른 캐치!' : '잡았다!', until: now + 600 };
+          points += quick ? 10 : 7;
+          res = { ok: true, label: quick ? '빠른 캐치! +10' : '잡았다! +7', until: now + 600 };
         }
         flash = { hole: hole === null ? c.hole : hole, ok: res.ok, until: now + 300 };
         next = now + 650;
@@ -332,14 +332,14 @@
               if (inGlove) { caught++; res = { ok: true, label: '나이스 캐치!', until: now + 600 }; }
               else { missed++; res = { ok: false, label: '공을 놓쳤다!', until: now + 600 }; }
             } else if (inGlove) {
-              junk++; res = { ok: false, label: it.kind === 'can' ? '깡! 캔을 받았다' : '으악! 새똥...', until: now + 700 };
+              junk++; res = { ok: false, label: it.kind === 'can' ? '깡! 캔을 받았다 -5' : '으악! 새똥... -5', until: now + 700 };
             }
           }
         }
         items = items.filter(it => it.y < H + 20);
         if (!this.doneAt && spawned >= queue.length && items.every(it => it.done)) this.doneAt = now + 600;
       },
-      score() { return Math.max(0, caught * 20 - junk * 10); },
+      score() { return Math.max(0, caught * 10 - junk * 5); },
       draw(ctx, now) {
         const sky = ctx.createLinearGradient(0, 0, 0, H);
         sky.addColorStop(0, '#7ec8f0'); sky.addColorStop(1, '#cdeffd');
@@ -404,7 +404,7 @@
         obs = obs.filter(o => o.x > -60);
         if (!this.doneAt && spawned >= TOTAL && obs.every(o => o.done)) this.doneAt = now + 600;
       },
-      score() { return cleared / TOTAL * 100; },
+      score() { return cleared * 10; },
       draw(ctx, now) {
         bg(ctx, '#9fd3f0');
         // 관중석 띠
@@ -472,7 +472,7 @@
       },
       key(k, now) { const m = { ArrowLeft: 'left', ArrowDown: 'center', ArrowUp: 'center', ArrowRight: 'right' }; if (m[k]) this.press(m[k], now); },
       tap(x, y, now) { this.press(x < W / 3 ? 'left' : x > W * 2 / 3 ? 'right' : 'center', now); },
-      score() { return ok / TOTAL * 100; },
+      score() { return ok * 10; },
       draw(ctx, now) {
         bg(ctx, '#c58b4c');
         hud(ctx, `${Math.min(n + 1, TOTAL)}/${TOTAL}  성공 ${ok}`, `Lv.${level}`);
@@ -542,8 +542,8 @@
       g.draw(ctx, now);
       if (g.doneAt && now >= g.doneAt && !ended) {
         ended = true; g.done = true; cleanup();
-        const score = Math.round(Math.max(0, Math.min(100, g.score())));
-        popup(ctx, `훈련 종료! ${score}점`);
+        const score = Math.round(Math.max(0, Math.min(50, g.score())) * 10) / 10;
+        popup(ctx, `훈련 종료! ${score} / 50점`);
         setTimeout(() => onDone(score), 700);
         return;
       }

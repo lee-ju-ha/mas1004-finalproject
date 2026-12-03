@@ -81,7 +81,7 @@
           </div>`}
       </div>
       ${state.history.length ? `<div class="card"><b>훈련 기록</b><ol class="log">
-        ${state.history.slice().reverse().map(h => `<li>${L.weekOf(h.day)}주 ${L.DAY_NAMES[L.dayOfWeek(h.day)]} · ${STATS[h.stat].training} · ${h.score}점 · 경험치 +${h.xpGain}</li>`).join('')}
+        ${state.history.slice().reverse().map(h => `<li>${L.weekOf(h.day)}주 ${L.DAY_NAMES[L.dayOfWeek(h.day)]} · ${STATS[h.stat].training} · ${h.score}/50점 · 경험치 +${h.xpGain}</li>`).join('')}
       </ol></div>` : ''}
       <div class="row"><button class="btn ghost small" id="quit">처음으로</button></div>`);
     app.querySelectorAll('[data-stat]').forEach(b => b.onclick = () => minigameScreen(b.dataset.stat));
@@ -105,12 +105,12 @@
         <div class="overlay" id="ov"><div class="big">준비됐나요?</div><button class="btn orange" id="start">훈련 시작</button></div>
       </div>
       <div class="row"><button class="btn ghost small" id="back">다른 훈련 고르기</button>
-        <button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (70점 처리)</button></div>`);
+        <button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button></div>`);
     const cv = $('#cv');
     const ctx = cv.getContext('2d'); ctx.scale(2, 2);
     ctx.fillStyle = '#2f7d4a'; ctx.fillRect(0, 0, Minigames.W, Minigames.H);
     $('#back').onclick = campScreen;
-    $('#skip').onclick = () => finishTraining(stat, 70);
+    $('#skip').onclick = () => finishTraining(stat, 35);
     $('#start').onclick = () => {
       $('#ov').remove();
       $('#back').disabled = true;
@@ -127,8 +127,8 @@
     render(`
       <div class="card" style="text-align:center">
         <p class="sub" style="margin:0">${STATS[stat].training} 결과</p>
-        <div class="big grade-${result.grade.key}">${result.grade.label}</div>
-        <p style="font-size:20px;margin:4px 0">${result.score}점 · 경험치 <b>+${result.xpGain}</b></p>
+        <div class="big">${result.score}<small style="font-size:20px;color:var(--muted)"> / 50점</small></div>
+        <p style="font-size:20px;margin:4px 0">경험치 <b>+${result.xpGain}</b> <small style="color:var(--muted)">(${result.score} ÷ 5${result.xpGain !== result.baseXp ? ` = ${result.baseXp}, 보정 후 ${result.xpGain}` : ''})</small></p>
         ${notes.length ? `<p class="sub">${notes.join(' / ')}</p>` : ''}
         <button class="btn orange" id="next">다음 날로</button>
       </div>`);
@@ -147,7 +147,7 @@
       <div class="card">
         ${stats.map(st => `<div class="stat-head" style="padding:6px 0"><span>${STATS[st].icon} ${STATS[st].name}</span>
           <span>Lv.${report.levels[st]} ${report.gains[st] ? `<b style="color:var(--good)">▲${report.gains[st]}</b>` : ''}</span></div>`).join('')}
-        <p class="sub" style="margin:8px 0 0">훈련 ${report.trainings}회 · 퍼펙트 ${report.perfects}회 · 피로 회복 → ${state.fatigue}%</p>
+        <p class="sub" style="margin:8px 0 0">훈련 ${report.trainings}회 · 평균 ${report.avgScore}점 / 50 · 피로 회복 → ${state.fatigue}%</p>
       </div>
       <div class="card"><b>🧢 코치 한마디</b><p class="coach" id="coach">코치가 이번 주 기록을 보고 있어요...</p></div>
       <button class="btn orange" id="next">${report.week >= L.RULES.WEEKS ? '개막전으로!' : `${report.week + 1}주차 시작`}</button>`);

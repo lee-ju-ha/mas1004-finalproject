@@ -9,7 +9,7 @@ function seeded(seed) { // 재현 가능한 랜덤
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
 }
 
-function playCamp(position, pickStat, score = 70) {
+function playCamp(position, pickStat, score = 35) {
   let st = L.newPlayer('테스트', position);
   while (!L.isCampOver(st)) {
     if (L.isRestDay(st.day)) st = L.restAndLevelUp(st).state;
@@ -33,16 +33,26 @@ test('4주 = 28일, 훈련 24일 + 휴식 4일', () => {
   assert.strictEqual(st.day, 29);
 });
 
-test('등급별 경험치', () => {
+test('경험치 = 점수(50점 만점) ÷ 5, 소수점 첫째 자리', () => {
   const st = L.newPlayer('a', 'catcher');
-  assert.strictEqual(L.applyTraining(st, 'batting', 90).result.xpGain, 15);
-  assert.strictEqual(L.applyTraining(st, 'batting', 60).result.xpGain, 10);
-  assert.strictEqual(L.applyTraining(st, 'batting', 10).result.xpGain, 6);
+  assert.strictEqual(L.applyTraining(st, 'batting', 50).result.xpGain, 10);
+  assert.strictEqual(L.applyTraining(st, 'batting', 37.5).result.xpGain, 7.5);
+  assert.strictEqual(L.applyTraining(st, 'batting', 23.3).result.xpGain, 4.7);
+  assert.strictEqual(L.applyTraining(st, 'batting', 0).result.xpGain, 0);
+  assert.strictEqual(L.applyTraining(st, 'batting', 80).result.score, 50); // 50점 넘으면 50
+});
+
+test('피로·연속 훈련 보정도 소수점 첫째 자리', () => {
+  let st = L.newPlayer('a', 'pitcher');
+  st = L.applyTraining(st, 'velo', 50).state;
+  st = L.applyTraining(st, 'velo', 50).state;
+  const r = L.applyTraining(st, 'velo', 33).result; // 6.6 × 0.8 = 5.28 → 5.3
+  assert.strictEqual(r.xpGain, 5.3);
 });
 
 test('원래 상태는 바뀌지 않는다', () => {
   const st = L.newPlayer('a', 'pitcher');
-  L.applyTraining(st, 'velo', 100);
+  L.applyTraining(st, 'velo', 50);
   assert.strictEqual(st.xp.velo, 0);
   assert.strictEqual(st.day, 1);
 });
@@ -60,7 +70,7 @@ test('다른 포지션 훈련은 불가', () => {
 
 test('피로가 쌓이면 효율이 떨어지고 휴식으로 회복', () => {
   let st = L.newPlayer('a', 'infielder');
-  for (let i = 0; i < 6; i++) st = L.applyTraining(st, i % 2 ? 'batting' : 'grounder', 70).state;
+  for (let i = 0; i < 6; i++) st = L.applyTraining(st, i % 2 ? 'batting' : 'grounder', 35).state;
   assert.ok(st.fatigue >= 40, 'fatigue ' + st.fatigue);
   const before = st.fatigue;
   st = L.restAndLevelUp(st).state;
@@ -69,21 +79,22 @@ test('피로가 쌓이면 효율이 떨어지고 휴식으로 회복', () => {
 
 test('3일 연속 같은 훈련은 효율 감소', () => {
   let st = L.newPlayer('a', 'outfielder');
-  st = L.applyTraining(st, 'stamina', 60).state;
-  st = L.applyTraining(st, 'stamina', 60).state;
-  assert.strictEqual(L.applyTraining(st, 'stamina', 60).result.repeatMult, 0.8);
+  st = L.applyTraining(st, 'stamina', 30).state;
+  st = L.applyTraining(st, 'stamina', 30).state;
+  assert.strictEqual(L.applyTraining(st, 'stamina', 30).result.repeatMult, 0.8);
 });
 
 test('주간 레벨업과 최대 레벨', () => {
-  const st = playCamp('pitcher', () => 'velo', 100);
-  assert.strictEqual(st.levels.velo, L.RULES.MAX_LEVEL);
+  const st = playCamp('pitcher', () => 'velo', 50);
+  assert.ok(st.levels.velo >= 8, 'velo ' + st.levels.velo);
+  assert.ok(st.levels.velo <= L.RULES.MAX_LEVEL);
   assert.strictEqual(st.levels.control, 1);
 });
 
 test('개막전 시뮬레이션은 항상 끝나고 결과가 말이 된다', () => {
   for (const pos of Object.keys(POSITIONS)) {
     for (let seed = 1; seed <= 200; seed++) {
-      const st = playCamp(pos, s => POSITIONS[pos].stats[s.day % 3], (seed * 7) % 101);
+      const st = playCamp(pos, s => POSITIONS[pos].stats[s.day % 3], (seed * 7) % 51);
       const g = L.simulateOpeningGame(st, seeded(seed));
       assert.ok(g.rating && g.rating.label);
       if (pos === 'pitcher') { assert.ok(g.line.innings >= 1 && g.line.innings <= 9); assert.ok(g.line.runs >= 0); }
@@ -122,7 +133,7 @@ test('모든 선수 성향 벡터의 합은 1', () => {
 
 test('코치 피드백 기본 문장', () => {
   let st = L.newPlayer('a', 'catcher');
-  for (let i = 0; i < 6; i++) st = L.applyTraining(st, 'batting', 90).state;
+  for (let i = 0; i < 6; i++) st = L.applyTraining(st, 'batting', 45).state;
   const { report } = L.restAndLevelUp(st);
   const msg = L.fallbackCoach(st, report);
   assert.ok(msg.includes('블로킹 훈련'), msg);

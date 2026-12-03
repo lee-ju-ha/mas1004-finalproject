@@ -64,12 +64,12 @@ function buildPrompt(kind, payload) {
     const detail = stats.map(s => {
       const hs = week.filter(h => h.stat === s);
       const avg = hs.length ? Math.round(hs.reduce((a, h) => a + h.score, 0) / hs.length) : '-';
-      return `${STATS[s].training}: ${hs.length}회, 평균 점수 ${avg}, 레벨 ${r.levels[s]}${r.gains[s] ? ` (+${r.gains[s]})` : ''}`;
+      return `${STATS[s].training}: ${hs.length}회, 평균 점수 ${avg}/50, 레벨 ${r.levels[s]}${r.gains[s] ? ` (+${r.gains[s]})` : ''}`;
     }).join('\n');
     return {
       maxTokens: 500,
       system: `${SYSTEM_BASE} 너는 스프링캠프의 노련한 코치다. 반말로 짧고 따뜻하게 말한다.`,
-      user: `${playerLine(state)}\n\n${r.week}주차 훈련 결과 (총 4주 중):\n${detail}\n퍼펙트 등급 ${r.perfects}회, 휴식 전 피로도 ${state.fatigue}%\n\n이번 주를 돌아보는 코치 한마디를 2~3문장으로 해라. 잘한 점 하나, 다음 주에 신경 쓸 점 하나를 구체적으로 말해라.${r.week >= 4 ? ' 이번이 마지막 주이니 개막전을 앞둔 응원으로 끝내라.' : ''}`,
+      user: `${playerLine(state)}\n\n${r.week}주차 훈련 결과 (총 4주 중):\n${detail}\n주간 평균 점수 ${r.avgScore}/50, 휴식 전 피로도 ${state.fatigue}%\n\n이번 주를 돌아보는 코치 한마디를 2~3문장으로 해라. 잘한 점 하나, 다음 주에 신경 쓸 점 하나를 구체적으로 말해라.${r.week >= 4 ? ' 이번이 마지막 주이니 개막전을 앞둔 응원으로 끝내라.' : ''}`,
     };
   }
   throw new Error('unknown kind');
