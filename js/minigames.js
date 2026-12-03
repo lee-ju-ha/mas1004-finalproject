@@ -197,11 +197,11 @@
         let label, pts;
         if (diff === null) { label = '스트라이크 (루킹)'; pts = 0; }
         else if (Math.abs(diff) <= perfectW) { label = '홈런!! +10'; pts = 10; }
-        else if (Math.abs(diff) <= goodW) { label = '안타! +7'; pts = 7; }
-        else if (Math.abs(diff) <= 220) { label = diff < 0 ? '파울 (빨랐다) +2' : '파울 (늦었다) +2'; pts = 2; }
+        else if (Math.abs(diff) <= goodW) { label = '안타! +5'; pts = 5; }
+        else if (Math.abs(diff) <= 220) { label = diff < 0 ? '파울 (빨랐다)' : '파울 (늦었다)'; pts = 0; }
         else { label = '헛스윙'; pts = 0; }
         points += pts; n++;
-        res = { label, until: now + 900, hit: pts >= 7 };
+        res = { label, until: now + 900, hit: pts >= 5 };
         pitch = null;
       },
       action(now) {
