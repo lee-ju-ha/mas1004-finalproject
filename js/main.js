@@ -217,20 +217,79 @@
       <h1>🏟️ 개막전</h1>
       <p class="sub">${L.RULES.WEEKS}주간의 스프링캠프가 끝났습니다. 드디어 개막전!</p>
       <div class="card">${stats.map(statBlock).join('')}</div>
-      <button class="btn orange" id="play">경기 시작</button>`);
-    $('#play').onclick = playGame;
+      <div class="card"><b>모든 ${state.position === 'pitcher' ? '타자와의 승부' : '타석과 수비'}를 직접 해요</b>
+        <p class="sub" style="margin:4px 0 0">${state.position === 'pitcher'
+          ? '타자마다 제구 1구로 승부해요. 구속 레벨이 높으면 삼진이 잘 나오고, 체력 레벨이 높으면 더 오래 던져요.'
+          : `타석마다 타격 1번(파울은 2번까지 다시), 수비 기회마다 ${STATS[stats[1]].training} 1번을 해요. 캠프에서 올린 레벨만큼 쉬워져요.`}</p></div>
+      <div class="row"><button class="btn orange" id="play">경기 시작</button>
+        <button class="btn ghost small" id="auto">직접 하지 않고 자동으로 진행</button></div>`);
+    $('#play').onclick = liveGameScreen;
+    $('#auto').onclick = () => { const game = L.simulateOpeningGame(state); state.openingGame = game; save(); showCommentary(game); };
   }
 
-  async function playGame() {
-    const game = L.simulateOpeningGame(state);
-    state.openingGame = game; save();
+  // ---------- 개막전 직접 플레이 ----------
+  function liveGameScreen() {
+    const live = L.startLiveGame(state);
+    let finished = false;
     render(`
-      <h2>📻 문자중계</h2>
+      <div class="topbar"><h2>🏟️ 개막전</h2><span class="tag" id="sum"></span></div>
+      <p class="help" id="situ"></p>
+      <div class="game-wrap">
+        <canvas id="cv" width="${Minigames.W * 2}" height="${Minigames.H * 2}"></canvas>
+        <div class="overlay" id="ov"><div class="big">플레이볼!</div><button class="btn orange" id="start">첫 ${live.kind === 'pitcher' ? '타자 상대' : '플레이'} 시작</button></div>
+        <div class="overlay" id="msg" style="display:none"><div class="big" id="msgText"></div><p id="msgSub" style="margin:0"></p></div>
+      </div>
+      <div class="row"><button class="btn ghost small" id="autoRest">남은 경기 자동 진행</button></div>
+      <div class="card"><b>경기 기록</b><ol class="log" id="plays"></ol></div>`);
+    const cv = $('#cv'), ctx = cv.getContext('2d'); ctx.scale(2, 2);
+    ctx.fillStyle = '#2f7d4a'; ctx.fillRect(0, 0, Minigames.W, Minigames.H);
+    const head = () => {
+      $('#sum').textContent = L.liveSummary(live);
+      const sp = L.nextPlay(live);
+      $('#situ').textContent = sp ? `${sp.title} · ${sp.label} — ${Minigames.info(sp.game).help}` : '경기 종료!';
+    };
+    const addLog = (spec, text) => { const li = document.createElement('li'); li.textContent = `${spec.title} · ${text}`; $('#plays').prepend(li); };
+    function showMsg(text, then) {
+      $('#msgText').textContent = text; $('#msgSub').textContent = L.liveSummary(live);
+      $('#msg').style.display = '';
+      setTimeout(() => { if (!cv.isConnected || finished) return; $('#msg').style.display = 'none'; then(); }, 1200);
+    }
+    function play(spec, result) { const text = L.applyPlay(live, result); addLog(spec, text); head(); return text; }
+    function step() {
+      if (!cv.isConnected || finished) return;
+      if (live.done) return end();
+      const spec = L.nextPlay(live); head();
+      if (spec.auto) return showMsg(play(spec, null), step);
+      current = Minigames.run(spec.game, cv, spec.level, (score, results) => {
+        current = null;
+        showMsg(play(spec, (results && results[0]) || { pts: 0, kind: 'miss' }), step);
+      }, { rounds: 1, quick: true, board: spec.title });
+    }
+    function end() {
+      if (finished) return; finished = true;
+      const game = L.finishLiveGame(live);
+      state.openingGame = game; save();
+      showCommentary(game);
+    }
+    head();
+    $('#start').onclick = () => { $('#ov').remove(); step(); };
+    $('#autoRest').onclick = () => {
+      stopGame();
+      while (!live.done) { const sp = L.nextPlay(live); play(sp, sp.auto ? null : L.autoResult(sp)); }
+      end();
+    };
+  }
+
+  // ---------- 경기 후 하이라이트 문자중계 ----------
+  async function showCommentary(game) {
+    render(`
+      <h2>📻 하이라이트 문자중계</h2>
       <div class="card"><ul class="feed" id="feed"><li id="wait">캐스터가 마이크를 잡는 중...</li></ul></div>
       <div id="after"></div>`);
     const ai = await GameAI.commentary(state, game);
     const lines = Array.isArray(ai) ? ai : (ai ? String(ai).split('\n').map(x => x.trim()).filter(Boolean) : L.fallbackCommentary(state, game));
     const feed = $('#feed');
+    if (!feed) return;
     if ($('#wait')) $('#wait').remove();
     let i = 0;
     const timer = setInterval(() => {

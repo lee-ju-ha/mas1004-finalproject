@@ -7,13 +7,13 @@
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
-  const pipsOf = res => Array.from({ length: TOTAL }, (_, i) => (i < res.length ? res[i] : null));
+  const pipsOf = (res, n) => Array.from({ length: n }, (_, i) => (i < res.length ? res[i] : null));
   const sum = res => res.reduce((a, r) => a + r.pts, 0);
   const DIRT = '#c98d52';
   function plate(ctx, x, y, w) { A.poly(ctx, [[x - w, y], [x + w, y], [x + w, y + w * 0.45], [x, y + w * 0.9], [x - w, y + w * 0.45]], '#ffffff'); }
 
   // ---------- 1. 구속: 파워 게이지 ----------
-  function velo(level) {
+  function velo(level, N = TOTAL) {
     const speed = 1.4 - level * 0.07; // 초당 왕복 정도
     let phase = 0, results = [], flash = null, best = 0;
     const kmhOf = v => Math.round(118 + v * 0.27 + level * 1.5);
@@ -34,8 +34,9 @@
         const v = this.value(), pts = Math.round(v) / 10, kmh = kmhOf(v);
         results.push({ ok: pts >= 7, pts }); best = Math.max(best, kmh);
         flash = { until: now + 950, kmh, v, pts, start: now };
-        if (results.length >= TOTAL) this.doneAt = now + 950;
+        if (results.length >= N) this.doneAt = now + 950;
       },
+      results() { return results; },
       score() { return sum(results); },
       draw(ctx, now) {
         A.sky(ctx); A.clouds(ctx, now, 50);
@@ -81,13 +82,13 @@
         if (best) A.text(ctx, `BEST ${best}`, 452, 58, 12, '#9aa3b5', 'right');
         A.text(ctx, flash ? String(flash.kmh) : '---', 412, 90, 24, flash && flash.v >= 90 ? '#ff4d5e' : '#ffd23f', 'right');
         A.text(ctx, 'km/h', 452, 90, 12, '#9aa3b5', 'right');
-        A.scoreboard(ctx, '구속 훈련', pipsOf(results.map(r => r.ok)), this.score(), level);
+        A.scoreboard(ctx, this.board || '구속 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
       },
     };
   }
 
   // ---------- 2. 제구: 스트라이크존 목표 칸 ----------
-  function control(level) {
+  function control(level, N = TOTAL) {
     const sf = 1.05 - level * 0.05;
     const zx = 186, zy = 78, zw = 108, zh = 150, cw = zw / 3, ch = zh / 3;
     let results = [], target = randInt(0, 8), t = 0, mark = null;
@@ -119,8 +120,9 @@
         else if (inZone) { pts = 2.5; label = '스트라이크'; }
         results.push({ ok: pts >= 5, pts });
         mark = { x: p.x, y: p.y, label, pts, t0: now, until: now + 900 };
-        if (results.length >= TOTAL) this.doneAt = now + 900;
+        if (results.length >= N) this.doneAt = now + 900;
       },
+      results() { return results; },
       score() { return sum(results); },
       draw(ctx, now) {
         A.sky(ctx, '#4f9fe0', '#a8daf7', 120); A.stands(ctx, 30, 58); A.grass(ctx, 88, H - 88, 40);
@@ -148,13 +150,13 @@
           A.rect(ctx, p.x - 20, p.y - 1, 12, 2, '#ff3b4f'); A.rect(ctx, p.x + 8, p.y - 1, 12, 2, '#ff3b4f');
           A.rect(ctx, p.x - 1, p.y - 20, 2, 12, '#ff3b4f'); A.rect(ctx, p.x - 1, p.y + 8, 2, 12, '#ff3b4f');
         }
-        A.scoreboard(ctx, '제구 훈련', pipsOf(results.map(r => r.ok)), this.score(), level);
+        A.scoreboard(ctx, this.board || '제구 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
       },
     };
   }
 
   // ---------- 3. 타격: 타이밍 스윙 ----------
-  function batting(level) {
+  function batting(level, N = TOTAL) {
     const perfectW = 45 + level * 4, goodW = 100 + level * 6;
     const y0 = 128, y1 = 270;
     let results = [], pitch = null, res = null, swingAt = null, hitBall = null;
@@ -162,8 +164,8 @@
     return {
       title: '타격 훈련', help: '공이 홈플레이트에 닿는 순간 스페이스바 또는 클릭으로 스윙!',
       update(dt, now) {
-        if (!pitch && !res && results.length < TOTAL) newPitch(now);
-        if (res && now > res.until) { res = null; if (results.length >= TOTAL && !this.doneAt) this.doneAt = now; }
+        if (!pitch && !res && results.length < N) newPitch(now);
+        if (res && now > res.until) { res = null; if (results.length >= N && !this.doneAt) this.doneAt = now; }
         if (pitch && !pitch.swung && now > pitch.ideal + goodW + 120) this.judge(now, null);
       },
       judge(now, diff) {
@@ -173,7 +175,7 @@
         else if (Math.abs(diff) <= goodW) { label = '안타!'; pts = 5; kind = 'hit'; }
         else if (Math.abs(diff) <= 220) { label = diff < 0 ? '파울 (빨랐다)' : '파울 (늦었다)'; kind = 'foul'; }
         else { label = '헛스윙!'; }
-        results.push({ ok: pts > 0, pts });
+        results.push({ ok: pts > 0, pts, kind: diff === null ? 'looking' : kind });
         res = { label, until: now + 1100, kind };
         if (kind === 'hr' || kind === 'hit' || kind === 'foul') {
           hitBall = { t0: now, kind, dx: kind === 'foul' ? (diff < 0 ? -1 : 1) * 260 : rand(-120, 120) };
@@ -188,6 +190,7 @@
         pitch.swung = true; swingAt = now;
         this.judge(now, now - pitch.ideal);
       },
+      results() { return results; },
       score() { return sum(results); },
       draw(ctx, now) {
         A.sky(ctx, '#4f9fe0', '#a8daf7', 110); A.clouds(ctx, now, 44); A.stands(ctx, 26, 54);
@@ -224,7 +227,7 @@
         A.line(ctx, hx, hy, mx, my, '#8a5a2b', 2);
         A.line(ctx, mx, my, tx, ty, '#e3b47a', 2);
         if (res) A.label(ctx, res.label, W / 2, 74, res.kind === 'hr' ? 36 : 24, res.kind === 'hr' ? '#ffd23f' : res.kind === 'hit' ? '#fff' : '#ff8a95');
-        A.scoreboard(ctx, '타격 훈련', pipsOf(results.map(r => r.ok)), this.score(), level);
+        A.scoreboard(ctx, this.board || '타격 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
       },
     };
   }
@@ -234,7 +237,7 @@
 
   // ---------- 4. 땅볼 처리: 두더지잡기 ----------
   // 3x3 구멍에서 공이 튀어 오르면 해당 키(Q W E / A S D / Z X C)를 눌러 잡는다.
-  function grounder(level) {
+  function grounder(level, N = TOTAL) {
     const show = 1150 - level * 45;
     const CODES = ['KeyQ', 'KeyW', 'KeyE', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'KeyC'];
     const NUM = ['Numpad7', 'Numpad8', 'Numpad9', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad1', 'Numpad2', 'Numpad3'];
@@ -244,7 +247,7 @@
     return {
       title: '땅볼 처리 훈련', help: '공이 튀어나온 자리의 키(Q W E / A S D / Z X C)를 빨리 눌러 잡으세요! 클릭해도 돼요.',
       update(dt, now) {
-        if (!cur && results.length < TOTAL && now > next) {
+        if (!cur && results.length < N && now > next) {
           let h; do { h = randInt(0, 8); } while (h === last);
           last = h; cur = { hole: h, t0: now + rand(0, 400) };
         }
@@ -266,13 +269,14 @@
         results.push({ ok: pts > 0, pts });
         snap = { hole: hole === null ? c.hole : hole, ok: pts > 0, until: now + 380 };
         next = now + 650;
-        if (results.length >= TOTAL) this.doneAt = now + 700;
+        if (results.length >= N) this.doneAt = now + 700;
       },
       press(hole, now) { if (cur && now >= cur.t0) this.judge(now, hole); },
       key(k, now, code) { let i = CODES.indexOf(code); if (i < 0) i = NUM.indexOf(code); if (i >= 0) this.press(i, now); },
       tap(x, y, now) {
         for (let i = 0; i < 9; i++) if (Math.hypot(x - cx(i), y - cy(i)) < 34) return this.press(i, now);
       },
+      results() { return results; },
       score() { return sum(results); },
       draw(ctx, now) {
         A.grass(ctx, 0, H, 30);
@@ -301,19 +305,19 @@
           A.text(ctx, LABEL[i], x, y + 38, 12, '#1b1f2a', 'center');
         }
         if (res && now < res.until) A.label(ctx, res.label, W / 2, 306, 24, res.ok ? '#ffd23f' : '#ff8a95');
-        A.scoreboard(ctx, '땅볼 처리 훈련', pipsOf(results.map(r => r.ok)), this.score(), level);
+        A.scoreboard(ctx, this.board || '땅볼 처리 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
       },
     };
   }
 
   // ---------- 5. 뜬공 처리: 야구공만 골라 받기 ----------
   // 위에서 야구공, 캔, 새똥이 떨어진다. ← → 키로 글러브를 움직여 야구공만 받는다.
-  function flyball(level) {
-    const BALLS = 5, gloveY = 236, gloveW = 56 + level * 3, keySpeed = 0.42 + level * 0.01;
+  function flyball(level, N = TOTAL) {
+    const BALLS = N, gloveY = 236, gloveW = 56 + level * 3, keySpeed = 0.42 + level * 0.01;
     const fall = 0.12 + 0.004 * (10 - level); // px/ms
     const queue = [];
     for (let i = 0; i < BALLS; i++) queue.push('ball');
-    for (let i = 0; i < 7; i++) queue.push(i % 2 ? 'can' : 'poop');
+    for (let i = 0; i < (N >= 5 ? 7 : 2); i++) queue.push(i % 2 ? 'can' : 'poop');
     for (let i = queue.length - 1; i > 0; i--) { const j = randInt(0, i); [queue[i], queue[j]] = [queue[j], queue[i]]; }
     if (queue[0] !== 'ball') { const k = queue.indexOf('ball'); [queue[0], queue[k]] = [queue[k], queue[0]]; }
     let items = [], spawned = 0, next = 0, results = [], junk = 0, glove = W / 2, res = null, facing = 1, step = 0;
@@ -353,6 +357,7 @@
         items = items.filter(it => it.y < H + 20 && !(it.done && it.caught));
         if (!this.doneAt && spawned >= queue.length && items.every(it => it.done)) this.doneAt = now + 600;
       },
+      results() { return results; },
       score() { return Math.max(0, sum(results) - junk * 5); },
       draw(ctx, now) {
         A.sky(ctx, '#4fa8ea', '#cdeefe'); A.clouds(ctx, now, 76);
@@ -370,14 +375,14 @@
         A.player(ctx, glove, 316, { facing, s: 0.9, pose: moving && Math.abs(step % 6.28) > 0.01 ? 'run' : 'stand', t: step });
         A.glove(ctx, glove, gloveY, 2);
         if (res && now < res.until) A.label(ctx, res.label, W / 2, 150, 24, res.ok ? '#ffd23f' : '#ff8a95');
-        A.scoreboard(ctx, `뜬공 처리 · 방해물 ${junk}`, pipsOf(results.map(r => r.ok)), this.score(), level);
+        A.scoreboard(ctx, this.board || `뜬공 처리 · 방해물 ${junk}`, pipsOf(results.map(r => r.ok), N), this.score(), level);
       },
     };
   }
 
   // ---------- 6. 체력 단련: 장애물 러너 ----------
   // 선수가 계속 달리고, 다가오는 장애물을 스페이스바(↑, 클릭)로 뛰어넘는다. 점프마다 체력이 줄어든다.
-  function runner(level) {
+  function runner(level, N = TOTAL) {
     const groundY = 264, px = 96, speed = 0.34 - level * 0.012, gravity = 0.003, jumpV = -0.7;
     const JUMP_COST = 30, RECOVER = 0.012 + level * 0.001;
     const KINDS = [{ name: '허들', w: 18, h: 34 }, { name: '베이스', w: 30, h: 14 }, { name: '타이어', w: 26, h: 26 }];
@@ -396,7 +401,7 @@
         sta = Math.min(100, sta + RECOVER * dt);
         if (y < 0 || vy < 0) { vy += gravity * dt; y += vy * dt; if (y >= 0) { y = 0; vy = 0; } }
         if (airborne && y === 0) { airborne = false; this.fx.dust(px, groundY, 8); }
-        if (spawned < TOTAL && now > next) {
+        if (spawned < N && now > next) {
           const k = KINDS[randInt(0, KINDS.length - 1)];
           obs.push({ ...k, x: W + 20 }); spawned++;
           next = now + rand(1300, 1900);
@@ -415,8 +420,9 @@
           }
         }
         obs = obs.filter(o => o.x > -60);
-        if (!this.doneAt && spawned >= TOTAL && obs.every(o => o.done)) this.doneAt = now + 600;
+        if (!this.doneAt && spawned >= N && obs.every(o => o.done)) this.doneAt = now + 600;
       },
+      results() { return results; },
       score() { return sum(results); },
       draw(ctx, now) {
         A.sky(ctx); A.clouds(ctx, now + dist * 8, 60);
@@ -456,13 +462,13 @@
         A.rect(ctx, 52 + 3 * 12 - 2, 40, 2, 20, '#ffffff');
         if (now < tired) A.label(ctx, '헉헉... 숨 고르는 중', W / 2, 204, 24, '#ff8a95');
         if (res && now < res.until) A.label(ctx, res.label, W / 2, 170, 24, res.ok ? '#ffd23f' : '#ff8a95');
-        A.scoreboard(ctx, '체력 단련', pipsOf(results.map(r => r.ok)), this.score(), level);
+        A.scoreboard(ctx, this.board || '체력 단련', pipsOf(results.map(r => r.ok), N), this.score(), level);
       },
     };
   }
 
   // ---------- 7. 블로킹 ----------
-  function blocking(level) {
+  function blocking(level, N = TOTAL) {
     const travel = 1100, bounceAt = 0.55, react = 620 - level * 25;
     const dirs = ['left', 'center', 'right'];
     const dirX = { left: W / 2 - 110, center: W / 2, right: W / 2 + 110 }, dirN = { left: -1, center: 0, right: 1 };
@@ -470,7 +476,7 @@
     return {
       title: '블로킹 훈련', help: '원바운드 공이 튀는 방향으로! ← ↓ → 키 또는 화면 왼쪽/가운데/오른쪽 클릭',
       update(dt, now) {
-        if ((!b || b.done) && results.length < TOTAL && now > next) {
+        if ((!b || b.done) && results.length < N && now > next) {
           b = { dir: dirs[randInt(0, 2)], t0: now, fake: rand(-40, 40) };
           b.bounceT = b.t0 + travel * bounceAt; b.end = b.bounceT + react;
           pose = 'center';
@@ -484,7 +490,7 @@
         if (success) { this.fx.burst(dirX[pose], 236, '#ffd23f', 16, 0.12); this.fx.dust(dirX[pose], 270, 10); this.fx.pop('+10', dirX[pose], 170, '#ffd23f'); }
         b.done = true; b.doneAt = now;
         next = now + 900;
-        if (results.length >= TOTAL) this.doneAt = now + 800;
+        if (results.length >= N) this.doneAt = now + 800;
       },
       press(dir, now) {
         if (!b || b.done) return;
@@ -494,6 +500,7 @@
       },
       key(k, now) { const m = { ArrowLeft: 'left', ArrowDown: 'center', ArrowUp: 'center', ArrowRight: 'right' }; if (m[k]) this.press(m[k], now); },
       tap(x, y, now) { this.press(x < W / 3 ? 'left' : x > W * 2 / 3 ? 'right' : 'center', now); },
+      results() { return results; },
       score() { return sum(results); },
       draw(ctx, now) {
         A.sky(ctx, '#4f9fe0', '#a8daf7', 100); A.stands(ctx, 28, 52); A.grass(ctx, 80, H - 80, 40);
@@ -521,7 +528,7 @@
         if (bx !== null) A.ball(ctx, bx, by, 7 + Math.max(0, (by - 118) / 40), now / 40);
         if (b && now >= b.bounceT && now < b.bounceT + 200) A.label(ctx, '바운드!', W / 2 + b.fake, 196, 12, '#fff');
         if (res && now < res.until) A.label(ctx, res.label, W / 2, 150, 24, res.ok ? '#ffd23f' : '#ff8a95');
-        A.scoreboard(ctx, '블로킹 훈련', pipsOf(results.map(r => r.ok)), this.score(), level);
+        A.scoreboard(ctx, this.board || '블로킹 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
       },
     };
   }
@@ -530,12 +537,15 @@
 
   // 미니게임 실행기. onDone(score) 호출. stop() 반환.
   // 장면은 240×160 도트 캔버스에 그린 뒤 화면 캔버스에 4배(논리 좌표 2배)로 키워서 보여준다.
-  function run(type, canvas, level, onDone) {
+  // opts.rounds: 몇 번 할지(기본 5), opts.board: 전광판 제목, opts.quick: 끝 카드 없이 바로 결과 (개막전용)
+  function run(type, canvas, level, onDone, opts) {
+    opts = opts || {};
     const ctx = canvas.getContext('2d');
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     const scene = document.createElement('canvas'); scene.width = A.PW; scene.height = A.PH;
     const sctx = scene.getContext('2d');
-    const g = GAMES[type](level);
+    const g = GAMES[type](level, opts.rounds || TOTAL);
+    g.board = opts.board || null;
     const fx = A.createFx();
     g.fx = fx;
     let raf = null, last = performance.now(), ended = false;
@@ -599,10 +609,11 @@
       if (g.doneAt && now >= g.doneAt && !ended) {
         ended = true; g.done = true; cleanup();
         const score = Math.round(Math.max(0, Math.min(50, g.score())) * 10) / 10;
+        if (opts.quick) { setTimeout(() => onDone(score, g.results()), 250); return; }
         const t0 = performance.now();
         const fade = t => { const k = Math.min(1, (t - t0) / 250); render(t, null, () => finalCard(score, k)); if (k < 1) requestAnimationFrame(fade); };
         requestAnimationFrame(fade);
-        setTimeout(() => onDone(score), 900);
+        setTimeout(() => onDone(score, g.results()), 900);
         return;
       }
       raf = requestAnimationFrame(frame);

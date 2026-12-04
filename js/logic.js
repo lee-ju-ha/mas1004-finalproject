@@ -213,6 +213,141 @@
       : simulateFielder(state.position, state.levels, rng);
   }
 
+  // ---------- 직접 플레이하는 개막전 ----------
+  // 타석·투구·수비 하나하나를 미니게임 1회로 직접 한다. 결과는 위 시뮬레이션과 같은 모양({kind, line, events, rating}).
+  // 투수: 타자마다 제구 1구 (구속 레벨은 삼진 확률, 체력 레벨은 던질 수 있는 이닝 수)
+  // 야수: 타석마다 타격 1번 (파울은 2번까지 다시), 수비 기회마다 수비 미니게임 1번
+  function startLiveGame(state, rng = Math.random) {
+    const lv = state.levels;
+    if (state.position === 'pitcher') {
+      return {
+        kind: 'pitcher', levels: { ...lv }, done: false, inning: 1, outs: 0, bases: [0, 0, 0], innRuns: 0, batter: 1,
+        maxInnings: clamp(Math.round(3 + lv.stamina * 0.55 + (rng() * 2 - 1)), 2, 9),
+        line: { innings: 0, hits: 0, runs: 0, ks: 0, bbs: 0, hrs: 0 }, events: [], log: [],
+      };
+    }
+    const defStat = POSITIONS[state.position].stats.find(s => s !== 'batting' && s !== 'stamina');
+    const paCount = 4 + (rng() < 0.3 ? 1 : 0), timeline = [];
+    for (let i = 0; i < paCount; i++) timeline.push({ inning: 1 + i * 2, kind: 'PA', idx: i, walk: rng() < 0.08 });
+    for (let i = 0; i < 3; i++) timeline.push({ inning: 2 + i * 3, kind: 'DEF', idx: i });
+    timeline.sort((a, b) => a.inning - b.inning || (a.kind === 'PA' ? -1 : 1));
+    return {
+      kind: 'fielder', position: state.position, defStat, levels: { ...lv }, done: false, timeline, step: 0, fouls: 0,
+      line: { pa: 0, ab: 0, hits: 0, hr: 0, doubles: 0, rbi: 0, bb: 0, k: 0, nicePlays: 0, errors: 0 }, events: [], log: [],
+    };
+  }
+
+  const BASE_NAMES = ['1루', '2루', '3루'];
+  function basesText(b) { const on = BASE_NAMES.filter((_, i) => b[i]); return on.length ? `주자 ${on.join('·')}` : '주자 없음'; }
+
+  // 다음 플레이 설명. game: 미니게임 종류, level: 미니게임 난이도. auto가 있으면 미니게임 없이 바로 처리(볼넷)
+  function nextPlay(live) {
+    if (live.done) return null;
+    if (live.kind === 'pitcher') {
+      const tired = live.inning > live.maxInnings - 2;
+      return { game: 'control', stat: 'control', level: Math.max(1, live.levels.control - (tired ? 1 : 0)), tired,
+        title: `${live.inning}회 ${live.outs}아웃 · ${basesText(live.bases)}`, label: `${live.batter}번째 타자 상대` };
+    }
+    const t = live.timeline[live.step];
+    if (t.kind === 'PA') {
+      const late = t.idx >= 3 && live.levels.stamina < 5;
+      return { game: 'batting', stat: 'batting', level: Math.max(1, live.levels.batting - (late ? 1 : 0)), late,
+        auto: t.walk && !live.fouls ? 'BB' : null,
+        title: `${t.inning}회 · ${t.idx + 1}번째 타석`, label: live.fouls ? `파울 ${live.fouls}개, 다시 승부!` : `${t.idx + 1}번째 타석` };
+    }
+    const g = STATS[live.defStat].game;
+    return { game: g, stat: live.defStat, level: live.levels[live.defStat], title: `${t.inning}회 수비`, label: `${STATS[live.defStat].training} 기회!` };
+  }
+
+  // 미니게임 결과로 플레이 처리. result: { pts, kind } (kind는 타격의 hr/hit/foul/miss/looking)
+  // 돌려주는 값: 화면에 보여줄 한 줄
+  function applyPlay(live, result, rng = Math.random) {
+    const spec = nextPlay(live);
+    if (!spec) throw new Error('game over');
+    const say = text => { live.log.push(text); return text; };
+    if (live.kind === 'pitcher') {
+      const { velo, control } = live.levels, l = live.line, pts = result ? result.pts : 0;
+      const tiredHit = spec.tired ? 0.06 : 0;
+      let ev;
+      if (pts >= 10) ev = rng() < 0.45 + velo * 0.04 ? 'K' : 'OUT';
+      else if (pts >= 5) ev = rng() < Math.max(0.1, 0.32 - velo * 0.015) + tiredHit ? 'HIT' : rng() < 0.15 + velo * 0.02 ? 'K' : 'OUT';
+      else if (pts > 0) ev = rng() < Math.max(0.2, 0.5 - velo * 0.015) + tiredHit ? 'HIT' : 'OUT';
+      else ev = 'BB';
+      let text;
+      if (ev === 'K' || ev === 'OUT') { live.outs++; if (ev === 'K') { l.ks++; text = '삼진!'; } else text = '범타 처리, 아웃!'; }
+      else if (ev === 'BB') { l.bbs++; live.innRuns += walk(live.bases); text = '볼넷...'; }
+      else if (rng() < 0.12 - control * 0.006) {
+        l.hits++; l.hrs++; const r = 1 + live.bases.reduce((a, b) => a + b, 0); live.bases = [0, 0, 0]; live.innRuns += r;
+        live.events.push({ inning: live.inning, type: 'HR', runs: r }); text = `홈런을 맞았다... ${r}실점`;
+      } else { l.hits++; const r = single(live.bases); live.innRuns += r; text = r ? `안타 허용, ${r}실점` : '안타 허용'; }
+      if (ev === 'K' && rng() < 0.35) live.events.push({ inning: live.inning, type: 'K' });
+      if (ev === 'BB' && rng() < 0.3) live.events.push({ inning: live.inning, type: 'BB' });
+      if (ev === 'HIT' && !text.startsWith('홈런') && rng() < 0.4) live.events.push({ inning: live.inning, type: 'HIT' });
+      live.batter++;
+      if (live.outs >= 3) {
+        l.runs += live.innRuns; l.innings++;
+        live.events.push({ inning: live.inning, type: 'END_INNING', runs: live.innRuns });
+        text += ` · ${live.inning}회 종료 (${live.innRuns ? `${live.innRuns}실점` : '무실점'})`;
+        live.inning++; live.outs = 0; live.bases = [0, 0, 0]; live.innRuns = 0;
+        if (live.inning > live.maxInnings || l.runs >= 6) live.done = true;
+      }
+      return say(text);
+    }
+    const t = live.timeline[live.step], l = live.line, inn = t.inning;
+    let text;
+    if (t.kind === 'PA') {
+      if (spec.auto === 'BB') { l.pa++; l.bb++; live.events.push({ inning: inn, type: 'BB' }); text = '볼넷 출루!'; }
+      else {
+        const kind = result ? result.kind : 'miss';
+        if (kind === 'foul' && live.fouls < 2) { live.fouls++; return say('파울! 한 번 더'); }
+        l.pa++; l.ab++;
+        if (kind === 'hr') { l.hits++; l.hr++; const rbi = 1 + (rng() < 0.4 ? 1 : 0); l.rbi += rbi; live.events.push({ inning: inn, type: 'HR', rbi }); text = `홈런!! ${rbi}타점`; }
+        else if (kind === 'hit' && rng() < 0.25) { l.hits++; l.doubles++; const rbi = rng() < 0.4 ? 1 : 0; l.rbi += rbi; live.events.push({ inning: inn, type: 'DOUBLE', rbi }); text = rbi ? '2루타! 1타점' : '2루타!'; }
+        else if (kind === 'hit') { l.hits++; const rbi = rng() < 0.25 ? 1 : 0; l.rbi += rbi; live.events.push({ inning: inn, type: 'HIT', rbi }); text = rbi ? '적시타! 1타점' : '안타!'; }
+        else if (kind === 'foul') { live.events.push({ inning: inn, type: 'OUT' }); text = '파울 끝에 뜬공 아웃'; }
+        else { l.k++; live.events.push({ inning: inn, type: 'K' }); text = kind === 'looking' ? '루킹 삼진' : '헛스윙 삼진'; }
+      }
+      live.fouls = 0;
+    } else {
+      const pts = result ? result.pts : 0, def = live.levels[live.defStat];
+      if (pts <= 0) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '실책... 공을 놓쳤다'; }
+      else if (pts >= 10 && rng() < 0.4 + def * 0.05) { l.nicePlays++; live.events.push({ inning: inn, type: 'NICE_PLAY', stat: live.defStat }); text = '호수비!!'; }
+      else { live.events.push({ inning: inn, type: 'ROUTINE', stat: live.defStat }); text = '깔끔하게 처리'; }
+    }
+    live.step++;
+    if (live.step >= live.timeline.length) live.done = true;
+    return say(text);
+  }
+
+  // 미니게임 없이 레벨대로 결과를 정한다 ("남은 경기 자동 진행", 테스트용)
+  function autoResult(spec, rng = Math.random) {
+    const lv = spec.level;
+    if (spec.game === 'batting') {
+      const kind = pick(rng, [[0.04 + lv * 0.012, 'hr'], [0.16 + lv * 0.02, 'hit'], [0.15, 'foul'], [0.45 - lv * 0.03, 'miss']]);
+      return { kind, pts: kind === 'hr' ? 10 : kind === 'hit' ? 5 : 0 };
+    }
+    if (spec.game === 'control') return { pts: pick(rng, [[0.12 + lv * 0.04, 10], [0.3, 5], [0.2, 2.5], [0.38 - lv * 0.025, 0]]) };
+    if (rng() >= 0.62 + lv * 0.035) return { pts: 0 };
+    return { pts: rng() < 0.3 + lv * 0.04 ? 10 : 7 };
+  }
+
+  function finishLiveGame(live) {
+    if (live.kind === 'pitcher') {
+      const l = live.line, score = l.innings * 10 + l.ks * 4 - l.runs * 8 - l.bbs * 2;
+      return { kind: 'pitcher', line: { ...l }, events: live.events.slice(), rating: rate(score, [30, 55, 80]), played: true };
+    }
+    const l = live.line;
+    const score = l.hits * 12 + l.hr * 15 + l.doubles * 5 + l.rbi * 6 + l.bb * 4 + l.nicePlays * 10 - l.errors * 12 - l.k * 3;
+    return { kind: 'fielder', position: live.position, defStat: live.defStat, line: { ...l }, events: live.events.slice(), rating: rate(score, [12, 30, 50]), played: true };
+  }
+
+  // 지금까지 기록 한 줄 (경기 중 표시)
+  function liveSummary(live) {
+    const l = live.line;
+    if (live.kind === 'pitcher') return `${l.innings}이닝 ${l.hits}피안타 ${l.ks}탈삼진 ${l.bbs}볼넷 ${l.runs + live.innRuns}실점`;
+    return `${l.ab}타수 ${l.hits}안타 ${l.hr}홈런 ${l.rbi}타점 · 호수비 ${l.nicePlays} 실책 ${l.errors}`;
+  }
+
   // AI가 없을 때 쓰는 기본 문자중계
   function fallbackCommentary(state, game) {
     const n = state.name;
@@ -309,6 +444,7 @@
 
   const Logic = {
     TRYOUT_ORDER, POSITION_ORDER, recommendPosition,
+    startLiveGame, nextPlay, applyPlay, autoResult, finishLiveGame, liveSummary,
     RULES, TOTAL_DAYS, DAY_NAMES, clamp, newPlayer, weekOf, dayOfWeek, isRestDay, isCampOver,
     baseXp, fatigueMult, applyTraining, restAndLevelUp, simulateOpeningGame, fallbackCommentary,
     lineSummary, trainingVector, matchPlayer, fallbackMatchReason, fallbackCoach,

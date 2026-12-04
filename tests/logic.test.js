@@ -180,3 +180,56 @@ test('트라이아웃: 7종 순서와 포지션 추천', () => {
   assert.strictEqual(L.recommendPosition(base).best, 'pitcher'); // 동점이면 투수부터
   assert.strictEqual(L.recommendPosition({ ...base, batting: 50 }).avg.catcher, 30);
 });
+
+function playLive(st, rng) {
+  const live = L.startLiveGame(st, rng);
+  let plays = 0;
+  while (!live.done && plays < 200) { const spec = L.nextPlay(live); L.applyPlay(live, spec.auto ? null : L.autoResult(spec, rng), rng); plays++; }
+  return { live, game: L.finishLiveGame(live), plays };
+}
+
+test('직접 하는 개막전: 모든 포지션에서 끝까지 진행되고 기록이 말이 된다', () => {
+  for (const pos of Object.keys(POSITIONS)) {
+    for (let seed = 1; seed <= 150; seed++) {
+      const st = playCamp(pos, s => POSITIONS[pos].stats[s.day % 3], (seed * 7) % 51);
+      const { live, game, plays } = playLive(st, seeded(seed));
+      assert.ok(live.done && plays < 200, pos + ' plays ' + plays);
+      assert.ok(game.rating && game.rating.label);
+      assert.ok(L.lineSummary(game).length > 0);
+      assert.ok(L.fallbackCommentary(st, game).length >= 3);
+      if (pos === 'pitcher') { assert.ok(game.line.innings >= 1 && game.line.innings <= 9); assert.ok(game.line.runs >= 0); }
+      else { const l = game.line; assert.ok(l.hits <= l.ab && l.ab <= l.pa && l.pa >= 4); }
+    }
+  }
+});
+
+test('직접 하는 개막전: 미니게임 결과가 그대로 반영된다', () => {
+  const st = L.newPlayer('a', 'catcher');
+  const live = L.startLiveGame(st, seeded(1));
+  live.timeline.forEach(t => { t.walk = false; });
+  // 첫 타석: 파울 2번은 다시, 그다음 홈런
+  L.applyPlay(live, { kind: 'foul', pts: 0 }); L.applyPlay(live, { kind: 'foul', pts: 0 });
+  assert.strictEqual(live.line.pa, 0);
+  assert.match(L.applyPlay(live, { kind: 'hr', pts: 10 }), /홈런/);
+  assert.strictEqual(live.line.hr, 1);
+  // 다음은 수비 기회: 놓치면 실책
+  assert.strictEqual(L.nextPlay(live).game, 'blocking');
+  L.applyPlay(live, { pts: 0 });
+  assert.strictEqual(live.line.errors, 1);
+  // 투수: 볼(0점)은 볼넷
+  const p = L.startLiveGame(L.newPlayer('b', 'pitcher'), seeded(2));
+  assert.strictEqual(L.nextPlay(p).game, 'control');
+  L.applyPlay(p, { pts: 0 });
+  assert.strictEqual(p.line.bbs, 1);
+});
+
+test('직접 하는 개막전: 레벨이 높을수록 자동 진행 성적이 좋다', () => {
+  const avg = (lv, pos) => {
+    const levels = Object.fromEntries(POSITIONS[pos].stats.map(s => [s, lv]));
+    let sum = 0;
+    for (let s = 1; s <= 300; s++) sum += playLive({ position: pos, levels }, seeded(s)).game.rating.score;
+    return sum / 300;
+  };
+  assert.ok(avg(9, 'pitcher') > avg(2, 'pitcher'));
+  assert.ok(avg(9, 'outfielder') > avg(2, 'outfielder'));
+});
