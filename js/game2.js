@@ -61,7 +61,7 @@
         <p style="font-size:20px;margin:6px 0">${S.recordText(rec.total)} <small class="sub">승률 ${S.winRate(rec.total)}</small></p>
         <ol class="log">${rec.games.slice(0, 5).map(g => `<li>${team(g.team)} ${g.us} : ${g.them} ${team(g.opponent)} · ${S.RESULT_LABEL[g.result]}</li>`).join('')}</ol>
         <button class="btn ghost small" id="reset">전적 지우기</button></div>` : ''}
-      <p class="sub" style="text-align:center">구단 이름은 글자로만 쓰며, 실제 구단과 관계없는 팬 게임이에요.</p>`);
+      <p class="sub" style="text-align:center">등장하는 구단은 모두 가상의 팀이에요.</p>`);
     $('#play').onclick = teamScreen;
     if ($('#next')) $('#next').onclick = () => matchIntro(save.team, S.pickOpponent(save.team), save.position, save.scores);
     if ($('#reset')) $('#reset').onclick = () => {
@@ -79,7 +79,7 @@
       <p class="sub">어느 구단 선수로 뛸까요? 상대 구단은 경기마다 무작위로 정해져요.</p>
       <div class="grid">
         ${S.TEAMS.map(t => `<button class="choice team" data-team="${t.id}"><b>${t.name}</b>
-          <span>${t.city}${teams[t.id] ? ` · ${S.recordText(teams[t.id])}` : ''}</span></button>`).join('')}
+          <span>${teams[t.id] ? `내 전적 ${S.recordText(teams[t.id])}` : '아직 경기 없음'}</span></button>`).join('')}
       </div>
       <div class="row"><button class="btn ghost small" id="home">처음으로</button></div>`);
     app.querySelectorAll('[data-team]').forEach(b => b.onclick = () => practiceScreen(b.dataset.team, 0, {}));

@@ -5,18 +5,18 @@
   const L = typeof module !== 'undefined' && module.exports ? require('./logic.js') : root.GameLogic;
   const { POSITIONS } = DATA;
 
-  // 실제 KBO 구단 이름 (글자로만 사용, 로고·구단 색 없음)
+  // 가상 구단 (사용자가 지은 이름, 2026-12-04). id는 저장된 전적과 이어지도록 그대로 둔다
   const TEAMS = [
-    { id: 'kia', name: 'KIA 타이거즈', city: '광주' },
-    { id: 'samsung', name: '삼성 라이온즈', city: '대구' },
-    { id: 'lg', name: 'LG 트윈스', city: '서울' },
-    { id: 'doosan', name: '두산 베어스', city: '서울' },
-    { id: 'kt', name: 'KT 위즈', city: '수원' },
-    { id: 'ssg', name: 'SSG 랜더스', city: '인천' },
-    { id: 'lotte', name: '롯데 자이언츠', city: '부산' },
-    { id: 'hanwha', name: '한화 이글스', city: '대전' },
-    { id: 'nc', name: 'NC 다이노스', city: '창원' },
-    { id: 'kiwoom', name: '키움 히어로즈', city: '서울' },
+    { id: 'kia', name: '광주 호랑이즈', city: '광주' },
+    { id: 'samsung', name: '대구 사자즈', city: '대구' },
+    { id: 'lg', name: '서울 쌍둥이즈', city: '서울' },
+    { id: 'doosan', name: '서울 곰돌이즈', city: '서울' },
+    { id: 'kt', name: '수원 마법사즈', city: '수원' },
+    { id: 'ssg', name: '인천 도그스', city: '인천' },
+    { id: 'lotte', name: '부산 샼크스', city: '부산' },
+    { id: 'hanwha', name: '대전 꿈돌이즈', city: '대전' },
+    { id: 'nc', name: '창원 공룡즈', city: '창원' },
+    { id: 'kiwoom', name: '서울 영웅즈', city: '서울' },
   ];
   const teamById = id => TEAMS.find(t => t.id === id);
 
