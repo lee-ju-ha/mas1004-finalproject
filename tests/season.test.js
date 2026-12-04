@@ -1,4 +1,4 @@
-// 게임2 "오늘의 한판" 규칙 테스트
+// 게임2 "Play ball" 규칙 테스트
 const test = require('node:test');
 const assert = require('node:assert');
 const L = require('../js/logic.js');

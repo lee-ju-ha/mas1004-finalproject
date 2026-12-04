@@ -1,4 +1,4 @@
-// 게임2 "오늘의 한판" 화면 흐름 (AI 없음)
+// 게임2 "Play ball" 화면 흐름 (AI 없음)
 // 시작 → 구단 선택 → 연습 6종 → 포지션 → 경기 직접 플레이 → 결과·전적
 // 규칙은 logic.js(경기)와 season.js(팀 스코어·전적)에만 있고, 여기는 화면만 다룬다
 (function () {
@@ -42,7 +42,7 @@
   function startScreen() {
     const rec = save.record, played = rec.games.length > 0;
     render(`
-      <h1>⚾ 오늘의 한판</h1>
+      <h1>⚾ Play ball</h1>
       <p class="sub">응원하는 구단을 고르고, 연습으로 몸을 푼 뒤, 경기에 직접 나서요!</p>
       ${save.team && save.position ? `<div class="card"><b>이어서 하기</b>
         <p class="sub" style="margin:4px 0 10px">${team(save.team)} · ${POSITIONS[save.position].name} · 같은 실력으로 바로 다음 경기</p>
@@ -148,7 +148,7 @@
           ? '타자마다 제구 1구로 승부해요. 지치면 불펜이 이어 던지고, 동료 타선이 점수를 내요.'
           : `타석마다 타격 1번(파울은 2번까지 다시), 수비 기회마다 ${STATS[st[1]].training} 1번을 해요. 내 안타·타점과 실책·호수비가 팀 점수에 들어가요.`}</p>
         <p class="sub" style="margin:6px 0 0">9회까지 동점이면 12회까지 연장, 그래도 같으면 무승부예요.</p></div>
-      <div class="row"><button class="btn orange" id="play">플레이볼!</button>
+      <div class="row"><button class="btn orange" id="play">경기 시작!</button>
         <button class="btn ghost small" id="home">처음으로</button></div>`);
     $('#play').onclick = () => liveGameScreen(myTeam, opp, pos, scores);
     $('#home').onclick = startScreen;
@@ -163,7 +163,7 @@
       <p class="help" id="situ"></p>
       <div class="game-wrap">
         <canvas id="cv" width="${Minigames.W * 2}" height="${Minigames.H * 2}"></canvas>
-        <div class="overlay" id="ov"><div class="big">플레이볼!</div>${rulesHtml(Minigames.info(lastGame).rules, '경기는 한 번씩만! 연습보다 빠르고 어려워요.')}<button class="btn orange" id="start">첫 ${live.kind === 'pitcher' ? '타자 상대' : '플레이'} 시작</button></div>
+        <div class="overlay" id="ov"><div class="big">경기 시작!</div>${rulesHtml(Minigames.info(lastGame).rules, '경기는 한 번씩만! 연습보다 빠르고 어려워요.')}<button class="btn orange" id="start">첫 ${live.kind === 'pitcher' ? '타자 상대' : '플레이'} 시작</button></div>
         <div class="overlay" id="msg" style="display:none"><div class="big" id="msgText"></div><p id="msgSub" style="margin:0;white-space:pre-line;max-width:90%"></p></div>
       </div>
       <div class="row"><button class="btn ghost small" id="autoRest">남은 경기 자동 진행</button></div>

@@ -1,4 +1,4 @@
-// 게임2 "오늘의 한판" 규칙 (AI 없음). 순수 함수만 → node 테스트 대상
+// 게임2 "Play ball" 규칙 (AI 없음). 순수 함수만 → node 테스트 대상
 // 흐름: 구단 선택 → 연습(체력 단련 빼고 6종) → 포지션 → 경기 직접 플레이 → 팀 스코어로 승/무/패 → 전적 기록
 (function (root) {
   const DATA = typeof module !== 'undefined' && module.exports ? require('./data.js') : root.GameData;
