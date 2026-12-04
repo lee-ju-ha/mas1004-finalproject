@@ -441,8 +441,37 @@
     return { best, avg };
   }
 
+  // 캠프 시작 안내창 문장. 숫자는 RULES·applyTraining과 같은 값을 쓴다
+  function campGuide(position) {
+    const R = RULES;
+    const fatigue = [
+      `훈련하면 피로가 쌓여요: 일반 훈련 +${R.TRAIN_FATIGUE}, 체력 단련은 +${R.STAMINA_TRAIN_FATIGUE}만.`,
+      `체력 경험치가 높을수록 다른 훈련의 피로도 덜 쌓여요 (최소 +8).`,
+      `매일 밤 ${R.NIGHT_RECOVERY}, 일요일 휴식일엔 ${R.REST_RECOVERY} 회복돼요.`,
+      `피로 40% 이상이면 경험치 ×0.8, 70% 이상이면 ×0.5로 줄어요.`,
+    ];
+    const xp = [
+      `미니게임 점수 ÷ 5 = 경험치 (50점이면 +10). 능력치마다 ${R.MAX_XP}점이 만점이에요.`,
+      `같은 훈련을 3일 연속 하면 그날부터 경험치 ×0.8. 골고루 하는 게 유리해요.`,
+    ];
+    const opening = position === 'pitcher' ? [
+      '🔥 구속: 삼진을 더 많이 잡고, 안타를 덜 맞아요.',
+      '🎯 제구: 개막전 제구 미니게임이 쉬워지고, 홈런을 덜 맞아요.',
+      '🏃 체력: 더 많은 이닝을 던질 수 있어요.',
+    ] : [
+      '🏏 타격: 개막전 타격 미니게임의 판정 구간이 넓어져요.',
+      `${STATS[POSITIONS[position].stats[1]].icon} ${STATS[POSITIONS[position].stats[1]].name}: 수비 미니게임이 쉬워지고, 호수비는 늘고 실책은 줄어요.`,
+      '🏃 체력: 경기 후반(4번째 타석부터) 지치지 않아요.',
+    ];
+    return [
+      { title: '😮‍💨 피로도와 체력', items: fatigue },
+      { title: '⭐ 경험치', items: xp },
+      { title: '⚾ 개막전 효과', items: opening },
+    ];
+  }
+
   const Logic = {
-    TRYOUT_ORDER, POSITION_ORDER, recommendPosition,
+    TRYOUT_ORDER, POSITION_ORDER, recommendPosition, campGuide,
     startLiveGame, nextPlay, applyPlay, autoResult, finishLiveGame, liveSummary,
     RULES, TOTAL_DAYS, levelFromXp, DAY_NAMES, clamp, newPlayer, weekOf, dayOfWeek, isRestDay, isCampOver,
     baseXp, fatigueMult, applyTraining, restAndLevelUp, simulateOpeningGame, fallbackCommentary,

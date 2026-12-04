@@ -151,7 +151,10 @@
       ${state.history.length ? `<div class="card"><b>훈련 기록</b><ol class="log">
         ${state.history.slice().reverse().map(h => `<li>${L.weekOf(h.day)}주 ${L.DAY_NAMES[L.dayOfWeek(h.day)]} · ${STATS[h.stat].training} · ${h.score}/50점 · 경험치 +${h.xpGain}</li>`).join('')}
       </ol></div>` : ''}
-      <div class="row"><button class="btn ghost small" id="quit">처음으로</button></div>`);
+      <div class="row"><button class="btn ghost small" id="guide">캠프 안내 다시 보기</button>
+        <button class="btn ghost small" id="quit">처음으로</button></div>`);
+    $('#guide').onclick = showGuide;
+    if (!state.guideSeen) { state.guideSeen = true; save(); showGuide(); }
     app.querySelectorAll('[data-stat]').forEach(b => b.onclick = () => minigameScreen(b.dataset.stat));
     if ($('#rest')) $('#rest').onclick = weekReportScreen;
     $('#quit').onclick = () => {
@@ -159,6 +162,20 @@
       if (b.dataset.armed) { clearSave(); startScreen(); return; }
       b.dataset.armed = '1'; b.textContent = '정말 처음부터? 진행이 지워져요 (한 번 더 누르기)';
     };
+  }
+
+  // 캠프 안내창: 피로도·체력, 경험치, 개막전 효과
+  function showGuide() {
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<div class="card modal" role="dialog" aria-modal="true" aria-label="스프링캠프 안내">
+      <h2>스프링캠프 안내</h2>
+      <p class="sub" style="margin:0 0 6px">2주 동안 하루에 훈련 하나씩, 일요일은 휴식일이에요.</p>
+      ${L.campGuide(state.position).map(g => `<b>${g.title}</b><ul class="guide">${g.items.map(i => `<li>${i}</li>`).join('')}</ul>`).join('')}
+      <button class="btn orange" id="guideOk">알겠어요!</button></div>`;
+    document.body.appendChild(back);
+    back.querySelector('#guideOk').onclick = () => back.remove();
+    back.querySelector('#guideOk').focus();
   }
 
   // ---------- 미니게임 ----------
