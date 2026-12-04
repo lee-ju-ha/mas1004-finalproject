@@ -157,11 +157,17 @@
 
   // ---------- 3. 타격: 타이밍 스윙 ----------
   function batting(level, N = TOTAL, pro = false) {
-    const tight = pro ? 0.65 : 1; // 프로 모드: 판정 구간이 좁고 공이 빠름
-    const perfectW = (45 + level * 4) * tight, goodW = (100 + level * 6) * tight;
+    const tight = pro ? 0.8 : 1; // 프로 모드: 판정 구간이 좁고 공이 빠름
+    // 홈런은 정확한 타이밍만 (Lv.1 ±28ms, Lv.10 ±55ms), 안타는 그보다 넓게
+    const perfectW = (25 + level * 3) * tight, goodW = (90 + level * 6) * tight;
     const y0 = 128, y1 = 270;
     let results = [], pitch = null, res = null, swingAt = null, hitBall = null;
-    function newPitch(now) { const d = pro ? rand(420, 800) : rand(650, 1000); pitch = { r: now + rand(500, 1100), d, swung: false }; pitch.ideal = pitch.r + d; }
+    // 구종: 직구(빠르게 다가옴) / 체인지업(처음엔 빠르다가 늦게 들어옴) / 커브(천천히 오다 확 떨어짐)
+    const PITCHES = [{ name: '직구', p: 2 }, { name: '체인지업', p: 1.35 }, { name: '커브', p: 2.8 }];
+    function newPitch(now) {
+      const d = pro ? rand(420, 800) : rand(550, 1000), kind = PITCHES[Math.random() < 0.5 ? 0 : randInt(1, 2)];
+      pitch = { r: now + rand(500, 1100), d, swung: false, kind }; pitch.ideal = pitch.r + d;
+    }
     return {
       title: '타격 훈련', help: '공이 홈플레이트에 닿는 순간 스페이스바 또는 클릭으로 스윙!',
       update(dt, now) {
@@ -208,9 +214,10 @@
         plate(ctx, W / 2, y1, 18);
         // 공
         if (pitch && now >= pitch.r) {
-          const t = (now - pitch.r) / pitch.d, e = t * t, y = y0 + (y1 - 8 - y0) * e;
-          A.shadow(ctx, W / 2, y0 + 6 + (y1 + 4 - y0 - 6) * t, 4 + t * 8, 0.2);
+          const t = Math.min(1.2, (now - pitch.r) / pitch.d), e = Math.pow(t, pitch.kind.p), y = y0 + (y1 - 8 - y0) * e;
+          A.shadow(ctx, W / 2, y0 + 6 + (y1 + 4 - y0 - 6) * e, 4 + e * 8, 0.2);
           A.ball(ctx, W / 2, y, 3 + e * 8, now / 30);
+          if (pitch.kind.name !== '직구') A.label(ctx, pitch.kind.name, W / 2 - 70, 132, 12, '#ffd23f');
         }
         if (hitBall && now - hitBall.t0 < 900) {
           const t = (now - hitBall.t0) / 900, x = W / 2 + hitBall.dx * t, y = y1 - 10 - (hitBall.kind === 'hr' ? 260 : 160) * Math.sin(t * Math.PI * (hitBall.kind === 'hr' ? 0.5 : 0.8));
