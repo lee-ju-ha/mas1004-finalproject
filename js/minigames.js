@@ -8,7 +8,8 @@
   function rand(a, b) { return a + Math.random() * (b - a); }
   function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
   const pipsOf = (res, n) => Array.from({ length: n }, (_, i) => (i < res.length ? res[i] : null));
-  const sum = res => res.reduce((a, r) => a + r.pts, 0);
+  const r1 = v => Math.round(v * 10) / 10; // 점수는 소수점 첫째 자리까지
+  const sum = res => r1(res.reduce((a, r) => a + r.pts, 0));
   const DIRT = '#c98d52';
   function plate(ctx, x, y, w) { A.poly(ctx, [[x - w, y], [x + w, y], [x + w, y + w * 0.45], [x, y + w * 0.9], [x - w, y + w * 0.45]], '#ffffff'); }
 
@@ -25,7 +26,7 @@
         if (flash && !flash.hit && now - flash.start > 330) {
           flash.hit = true;
           this.fx.burst(418, 196, '#ffffff', 10, 0.1);
-          this.fx.pop(`+${flash.pts}`, 418, 160, flash.pts >= 9 ? '#ffd23f' : '#fff');
+          this.fx.pop(`+${r1(flash.pts)}`, 418, 160, flash.pts >= 9 ? '#ffd23f' : '#fff');
         }
       },
       value() { const p = phase % 2; return (1 - Math.abs(p - 1)) * 100; },
