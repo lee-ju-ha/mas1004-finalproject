@@ -146,3 +146,12 @@ canvas { width: 100%; height: auto; display: block; background: #2f7d4a; touch-a
 .guide li { padding-left: 14px; position: relative; margin: 3px 0; }
 .guide li::before { content: ''; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; background: var(--accent-2, #ffd23f); }
 .modal .btn { margin-top: 14px; width: 100%; }
+
+/* 게임2: 이닝별 점수판 */
+.linescore { border-collapse: collapse; width: 100%; font-family: var(--pixel-font); font-size: 14px; white-space: nowrap; }
+.linescore th, .linescore td { padding: 6px 5px; text-align: center; border-bottom: 2px solid var(--line); }
+.linescore th:first-child { text-align: left; padding-right: 10px; }
+.linescore .r { color: var(--accent-2); font-weight: 700; }
+.linescore tr.me th, .linescore tr.me td { font-weight: 700; }
+.big.result-W { color: var(--good); } .big.result-L { color: var(--accent-2); } .big.result-D { color: var(--muted); }
+.choice.team b { font-size: 18px; word-break: keep-all; }

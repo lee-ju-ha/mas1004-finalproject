@@ -13,6 +13,7 @@
 - `dev-server.js` 로컬 실행용(이름이 server.js면 Vercel이 서버 앱으로 오인해 500 에러): 정적 파일 + 같은 `/api/*` (키는 .env)
 - `js/prompts.js` AI 프롬프트(브라우저에서 만듦). 결과 숫자는 게임이 정하고 AI는 문장만 만든다
 - `js/main.js` 화면 흐름
+- 게임2 "오늘의 한판"(`/game2`, AI 없음·공개용): `game2/index.html` + `js/game2.js`(화면) + `js/season.js`(팀 스코어·전적 규칙, `tests/season.test.js`). 미니게임·그림·경기 규칙은 본편 파일을 같이 씀 → 본편을 고치면 게임2도 확인
 
 ## 규칙
 - 게임 규칙을 바꾸면 `tests/logic.test.js`도 같이 고치고 `npm test` 통과 확인.

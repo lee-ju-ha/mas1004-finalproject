@@ -1,4 +1,5 @@
 {
   "framework": null,
-  "functions": { "api/chat.js": { "maxDuration": 30 } }
+  "functions": { "api/chat.js": { "maxDuration": 30 } },
+  "rewrites": [{ "source": "/game2", "destination": "/game2/index.html" }]
 }

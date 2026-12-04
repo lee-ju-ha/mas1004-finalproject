@@ -1,0 +1,74 @@
+// 게임2 "오늘의 한판" 규칙 테스트
+const test = require('node:test');
+const assert = require('node:assert');
+const L = require('../js/logic.js');
+const S = require('../js/season.js');
+
+function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
+
+test('구단 10개, 상대는 내 구단이 아닌 곳', () => {
+  assert.strictEqual(S.TEAMS.length, 10);
+  const rng = seeded(1);
+  for (let i = 0; i < 200; i++) assert.notStrictEqual(S.pickOpponent('kia', rng), 'kia');
+});
+
+test('연습은 체력 단련을 뺀 6종, 추천도 체력 없이', () => {
+  assert.deepStrictEqual(S.PRACTICE_ORDER, ['velo', 'control', 'blocking', 'grounder', 'flyball', 'batting']);
+  const rec = S.recommend({ velo: 50, control: 50, blocking: 0, grounder: 0, flyball: 0, batting: 10 });
+  assert.strictEqual(rec.best, 'pitcher');
+  assert.strictEqual(rec.avg.pitcher, 50);
+});
+
+test('연습 점수 → 레벨, 체력은 보통으로 고정', () => {
+  const p = S.playerFrom('infielder', { batting: 50, grounder: 0 });
+  assert.deepStrictEqual(p.levels, { batting: 10, grounder: 1, stamina: S.STAMINA_LEVEL });
+});
+
+test('직접 한 경기로 팀 스코어와 승/무/패가 정해진다', () => {
+  const rng = seeded(7);
+  const tally = { W: 0, D: 0, L: 0 };
+  for (const pos of ['pitcher', 'infielder', 'outfielder', 'catcher']) {
+    for (let g = 0; g < 150; g++) {
+      const live = L.startLiveGame(S.playerFrom(pos, { velo: 30, control: 30, batting: 30, grounder: 30, flyball: 30, blocking: 30 }), rng);
+      while (!live.done) { const sp = L.nextPlay(live); L.applyPlay(live, sp.auto ? null : L.autoResult(sp, rng), rng); }
+      const game = L.finishLiveGame(live), s = S.teamScore(game, rng);
+      assert.ok(s.us.length >= 9 && s.us.length <= 12 && s.us.length === s.them.length);
+      assert.strictEqual(s.usRuns, s.us.reduce((a, b) => a + b, 0));
+      assert.ok(s.us.every(r => r >= 0) && s.them.every(r => r >= 0));
+      if (s.result === 'D') assert.strictEqual(s.us.length, 12);
+      if (pos === 'pitcher') {  // 내가 던진 이닝의 실점은 그대로
+        const mine = game.events.filter(e => e.type === 'END_INNING');
+        for (const e of mine) assert.strictEqual(s.them[e.inning - 1], e.runs);
+      }
+      tally[s.result]++;
+    }
+  }
+  // 보통 실력이면 승패가 한쪽으로 쏠리지 않는다
+  assert.ok(tally.W > 120 && tally.L > 120, JSON.stringify(tally));
+});
+
+test('잘하면 더 많이 이긴다 (야수)', () => {
+  const rng = seeded(3);
+  const win = lv => {
+    let w = 0;
+    for (let g = 0; g < 300; g++) {
+      const live = L.startLiveGame(S.playerFrom('outfielder', { batting: lv, flyball: lv }), rng);
+      while (!live.done) { const sp = L.nextPlay(live); L.applyPlay(live, sp.auto ? null : L.autoResult(sp, rng), rng); }
+      if (S.teamScore(L.finishLiveGame(live), rng).result === 'W') w++;
+    }
+    return w;
+  };
+  assert.ok(win(50) > win(0));
+});
+
+test('전적 기록', () => {
+  let r = S.newRecord();
+  r = S.addResult(r, 'kia', 'lg', { usRuns: 5, themRuns: 3, result: 'W' }, '');
+  r = S.addResult(r, 'kia', 'nc', { usRuns: 2, themRuns: 2, result: 'D' }, '');
+  r = S.addResult(r, 'lotte', 'kia', { usRuns: 1, themRuns: 4, result: 'L' }, '');
+  assert.deepStrictEqual(r.total, { W: 1, D: 1, L: 1 });
+  assert.deepStrictEqual(r.teams.kia, { W: 1, D: 1, L: 0 });
+  assert.strictEqual(S.recordText(r.total), '1승 1무 1패');
+  assert.strictEqual(S.winRate(r.teams.kia), '1.000');
+  assert.strictEqual(r.games[0].team, 'lotte');
+});

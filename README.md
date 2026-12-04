@@ -6,6 +6,9 @@
 - 훈련 미니게임 7종: 구속, 제구, 체력, 타격, 땅볼 처리, 뜬공 처리, 블로킹
 - AI 활용: 개막전 문자중계, KBO 선수 매칭 이유, 주간 코치 피드백 (BAZE API Gateway)
 
+## 게임2: 오늘의 한판 (`/game2`)
+AI 없이 동작하는 공개용 버전. 구단 선택 → 연습 6종(체력 단련 제외) → 포지션 → 경기 직접 플레이 → 팀 스코어로 승·무·패, 전적은 브라우저에 저장. 주소 뒤에 `/game2`를 붙이면 열려요.
+
 ## 배포 (Vercel, 링크로 공유)
 1. vercel.com에 GitHub 계정으로 로그인 → Add New Project → 이 저장소 Import
 2. Environment Variables에 `BAZE_API_KEY` = (BAZE 키) 추가 → Deploy

@@ -53,6 +53,7 @@ const server = http.createServer(async (req, res) => {
   let file = path.normalize(path.join(__dirname, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)));
   const rel = path.relative(__dirname, file);
   if (rel.startsWith('..') || rel.startsWith('.') || rel.startsWith('node_modules')) { res.writeHead(403); return res.end(); }
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html'); // /game2 → game2/index.html
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
