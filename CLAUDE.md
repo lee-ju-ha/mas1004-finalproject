@@ -10,7 +10,7 @@
 - `js/minigames.js` 훈련 미니게임 7종 (canvas, 점수 0~100 반환)
 - `js/ai.js` 브라우저 쪽 AI 호출. 서버 없음/실패 시 null → logic.js의 fallback 문장 사용
 - `api/` Vercel 서버 함수: `/api/chat`(BAZE 호출 중계), `/api/health`. 공통 코드는 `api/_baze.js`. 키는 Vercel 환경 변수 BAZE_API_KEY
-- `server.js` 로컬 실행용: 정적 파일 + 같은 `/api/*` (키는 .env)
+- `dev-server.js` 로컬 실행용(이름이 server.js면 Vercel이 서버 앱으로 오인해 500 에러): 정적 파일 + 같은 `/api/*` (키는 .env)
 - `js/prompts.js` AI 프롬프트(브라우저에서 만듦). 결과 숫자는 게임이 정하고 AI는 문장만 만든다
 - `js/main.js` 화면 흐름
 

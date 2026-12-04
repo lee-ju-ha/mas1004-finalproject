@@ -1,5 +1,5 @@
 // AI(LLM) 연결. 프롬프트는 여기서(prompts.js) 만들고, 게임 서버가 키를 붙여 BAZE API Gateway로 전달한다.
-// 서버: server.js(Node) 또는 serve.ps1(Windows, 설치 없이 실행)
+// 서버: dev-server.js(Node) 또는 serve.ps1(Windows, 설치 없이 실행)
 // 서버 없이 열었거나(파일로 열기, 플레이 링크) 호출이 실패하면 null → 게임이 기본 문장을 사용.
 (function (root) {
   let ready = null; // AI 사용 가능 여부 (한 번만 확인)
