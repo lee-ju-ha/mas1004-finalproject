@@ -26,11 +26,18 @@ test('포지션별 훈련 3종', () => {
   for (const p of Object.values(POSITIONS)) assert.strictEqual(p.stats.length, 3);
 });
 
-test('4주 = 28일, 훈련 24일 + 휴식 4일', () => {
+test('2주 = 14일, 훈련 12일 + 휴식 2일', () => {
+  assert.strictEqual(L.RULES.WEEKS, 2);
   const st = playCamp('pitcher', () => 'velo');
-  assert.strictEqual(st.history.length, 24);
-  assert.strictEqual(st.weekReports.length, 4);
-  assert.strictEqual(st.day, 29);
+  assert.strictEqual(st.history.length, 12);
+  assert.strictEqual(st.weekReports.length, 2);
+  assert.strictEqual(st.day, 15);
+});
+
+test('2주 캠프 밸런스: 평균 35점이면 최종 Lv.5 근처', () => {
+  const S = ['batting', 'grounder', 'stamina'];
+  const st = playCamp('infielder', s => S[s.day % 3], 35);
+  for (const s of S) assert.ok(st.levels[s] >= 4 && st.levels[s] <= 6, s + ' ' + st.levels[s]);
 });
 
 test('경험치 = 점수(50점 만점) ÷ 5, 소수점 첫째 자리', () => {
@@ -159,4 +166,17 @@ test('문자중계 조사: 블로킹이 / 땅볼 처리가', () => {
   const line = s => L.fallbackCommentary(st, g(s))[1];
   assert.ok(line('blocking').includes('블로킹이 빛납니다'), line('blocking'));
   assert.ok(!line('grounder').includes('이 빛납니다'), line('grounder'));
+});
+
+test('트라이아웃: 7종 순서와 포지션 추천', () => {
+  assert.deepStrictEqual(L.TRYOUT_ORDER, ['velo', 'control', 'blocking', 'grounder', 'flyball', 'batting', 'stamina']);
+  const all = new Set(Object.values(POSITIONS).flatMap(p => p.stats));
+  assert.deepStrictEqual(new Set(L.TRYOUT_ORDER), all); // 모든 훈련이 한 번씩
+  const base = { velo: 20, control: 20, blocking: 20, grounder: 20, flyball: 20, batting: 20, stamina: 20 };
+  assert.strictEqual(L.recommendPosition({ ...base, velo: 50, control: 45 }).best, 'pitcher');
+  assert.strictEqual(L.recommendPosition({ ...base, blocking: 50 }).best, 'catcher');
+  assert.strictEqual(L.recommendPosition({ ...base, grounder: 50 }).best, 'infielder');
+  assert.strictEqual(L.recommendPosition({ ...base, flyball: 50 }).best, 'outfielder');
+  assert.strictEqual(L.recommendPosition(base).best, 'pitcher'); // 동점이면 투수부터
+  assert.strictEqual(L.recommendPosition({ ...base, batting: 50 }).avg.catcher, 30);
 });

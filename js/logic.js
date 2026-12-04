@@ -4,10 +4,10 @@
   const { STATS, POSITIONS, KBO_PLAYERS } = DATA;
 
   const RULES = {
-    WEEKS: 4,
+    WEEKS: 2,
     DAYS_PER_WEEK: 7,        // 7일째는 휴식일
     MAX_LEVEL: 10,
-    XP_PER_LEVEL: 12,
+    XP_PER_LEVEL: 6,         // 2주 캠프 기준. 예전 4주·12와 최종 레벨이 같게
     MAX_SCORE: 50,         // 미니게임 만점 (5번 × 10점)
     TRAIN_FATIGUE: 15,       // 일반 훈련 피로
     STAMINA_TRAIN_FATIGUE: 5,// 체력 단련 피로
@@ -291,7 +291,24 @@
     return msgs.join(' ');
   }
 
+  // ---------- 트라이아웃: 시작할 때 미니게임 7종을 모두 해 보고 포지션 고르기 ----------
+  // 순서: 투수(구속·제구) → 포수(블로킹) → 내야수(땅볼) → 외야수(뜬공) → 공통(타격·체력)
+  const TRYOUT_ORDER = ['velo', 'control', 'blocking', 'grounder', 'flyball', 'batting', 'stamina'];
+  const POSITION_ORDER = ['pitcher', 'catcher', 'infielder', 'outfielder'];
+
+  // 포지션별 훈련 3종의 트라이아웃 평균 점수. 가장 높은 포지션을 추천 (같으면 앞 순서)
+  function recommendPosition(scores) {
+    const avg = {};
+    for (const p of POSITION_ORDER) {
+      const st = POSITIONS[p].stats;
+      avg[p] = round1(st.reduce((a, s) => a + (scores[s] || 0), 0) / st.length);
+    }
+    const best = POSITION_ORDER.reduce((b, p) => (avg[p] > avg[b] ? p : b), POSITION_ORDER[0]);
+    return { best, avg };
+  }
+
   const Logic = {
+    TRYOUT_ORDER, POSITION_ORDER, recommendPosition,
     RULES, TOTAL_DAYS, DAY_NAMES, clamp, newPlayer, weekOf, dayOfWeek, isRestDay, isCampOver,
     baseXp, fatigueMult, applyTraining, restAndLevelUp, simulateOpeningGame, fallbackCommentary,
     lineSummary, trainingVector, matchPlayer, fallbackMatchReason, fallbackCoach,

@@ -20,30 +20,97 @@
     const saved = load();
     render(`
       <h1>⚾ 스프링캠프</h1>
-      <p class="sub">4주간의 전지훈련. 매일 훈련하고, 개막전에서 증명하라!</p>
+      <p class="sub">${L.RULES.WEEKS}주간의 전지훈련. 매일 훈련하고, 개막전에서 증명하라!</p>
       ${saved && !L.isCampOver(saved) ? `<div class="card"><b>이어하기</b><p class="sub" style="margin:4px 0 10px">${esc(saved.name)} · ${POSITIONS[saved.position].name} · ${L.weekOf(saved.day)}주차</p>
         <button class="btn" id="resume">이어서 하기</button></div>` : ''}
       <div class="card">
         <label for="name">선수 이름</label>
         <input type="text" id="name" maxlength="10" placeholder="예: 이주하">
-        <label>포지션</label>
-        <div class="grid" style="margin-top:6px">
-          ${Object.entries(POSITIONS).map(([k, p]) => `
-            <button class="choice" data-pos="${k}"><b>${p.name}</b>
-            <span>${p.stats.map(s => STATS[s].training).join(' · ')}</span></button>`).join('')}
-        </div>
-        <div class="row"><button class="btn orange" id="go" disabled>캠프 출발!</button></div>
+        <h2 style="margin-top:16px">입단 트라이아웃</h2>
+        <p class="sub" style="margin-bottom:10px">훈련 미니게임 ${L.TRYOUT_ORDER.length}종을 모두 해 보고, 나에게 맞는 포지션을 골라요.<br>
+          ${L.TRYOUT_ORDER.map(s => STATS[s].training).join(' → ')}</p>
+        <div class="row"><button class="btn orange" id="go">트라이아웃 시작!</button>
+          <button class="btn ghost small" id="skipAll">건너뛰고 포지션 바로 고르기</button></div>
       </div>`);
-    let pos = null;
+    const name = () => $('#name').value.trim() || '신인';
+    $('#go').onclick = () => tryoutScreen(name(), 0, {});
+    $('#skipAll').onclick = () => positionScreen(name(), null);
+    if ($('#resume')) $('#resume').onclick = () => { state = saved; campScreen(); };
+  }
+
+  // 미니게임 화면 공통: 캔버스 + 시작 버튼. onDone(score)
+  function stageHtml(title, help, tag, buttons) {
+    return `
+      <div class="topbar"><h2>${title}</h2><span class="tag">${tag}</span></div>
+      <p class="help">${help}</p>
+      <div class="game-wrap">
+        <canvas id="cv" width="${Minigames.W * 2}" height="${Minigames.H * 2}"></canvas>
+        <div class="overlay" id="ov"><div class="big">준비됐나요?</div><button class="btn orange" id="start">시작</button></div>
+      </div>
+      <div class="row">${buttons}</div>`;
+  }
+  function bindStage(type, level, onDone, onStart) {
+    const cv = $('#cv');
+    const ctx = cv.getContext('2d'); ctx.scale(2, 2);
+    ctx.fillStyle = '#2f7d4a'; ctx.fillRect(0, 0, Minigames.W, Minigames.H);
+    $('#start').onclick = () => {
+      $('#ov').remove();
+      if (onStart) onStart();
+      current = Minigames.run(type, cv, level, score => { current = null; onDone(score); });
+    };
+  }
+
+  // ---------- 트라이아웃 ----------
+  function tryoutScreen(name, i, scores) {
+    if (i >= L.TRYOUT_ORDER.length) return positionScreen(name, scores);
+    const stat = L.TRYOUT_ORDER[i], type = STATS[stat].game, meta = Minigames.info(type);
+    const done = score => tryoutResult(name, i, { ...scores, [stat]: score });
+    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta.help, `트라이아웃 ${i + 1} / ${L.TRYOUT_ORDER.length}`,
+      `<button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button>`));
+    $('#skip').onclick = () => done(35);
+    bindStage(type, 1, done);
+  }
+  function tryoutResult(name, i, scores) {
+    const stat = L.TRYOUT_ORDER[i], last = i + 1 >= L.TRYOUT_ORDER.length;
+    render(`
+      <div class="card" style="text-align:center">
+        <p class="sub" style="margin:0">트라이아웃 ${i + 1} / ${L.TRYOUT_ORDER.length} · ${STATS[stat].training}</p>
+        <div class="big">${scores[stat]}<small style="font-size:20px;color:var(--muted)"> / 50점</small></div>
+        <button class="btn orange" id="next">${last ? '결과 보고 포지션 고르기' : `다음: ${STATS[L.TRYOUT_ORDER[i + 1]].training}`}</button>
+      </div>`);
+    $('#next').onclick = () => tryoutScreen(name, i + 1, scores);
+  }
+
+  // ---------- 포지션 선택 ----------
+  function positionScreen(name, scores) {
+    const rec = scores ? L.recommendPosition(scores) : null;
+    render(`
+      <h2>포지션 선택</h2>
+      ${scores ? `<div class="card"><b>트라이아웃 결과</b><ol class="log">
+        ${L.TRYOUT_ORDER.map(s => `<li>${STATS[s].icon} ${STATS[s].training} · ${scores[s]} / 50점</li>`).join('')}</ol>
+        <p style="margin:8px 0 0">코치 추천: <b>${POSITIONS[rec.best].name}</b> (관련 훈련 평균 ${rec.avg[rec.best]}점)</p></div>` : ''}
+      <div class="card">
+        <p class="sub" style="margin-top:0">${esc(name)} 선수, 어느 포지션으로 캠프에 갈까요?</p>
+        <div class="grid">
+          ${L.POSITION_ORDER.map(k => { const p = POSITIONS[k]; return `
+            <button class="choice${rec && rec.best === k ? ' selected' : ''}" data-pos="${k}"><b>${p.name}${rec && rec.best === k ? ' ⭐ 추천' : ''}</b>
+            <span>${p.stats.map(s => STATS[s].training).join(' · ')}</span>
+            ${rec ? `<span style="display:block">트라이아웃 평균 ${rec.avg[k]}점</span>` : ''}</button>`; }).join('')}
+        </div>
+        <div class="row"><button class="btn orange" id="go" ${rec ? '' : 'disabled'}>캠프 출발!</button>
+          <button class="btn ghost small" id="home">처음으로</button></div>
+      </div>`);
+    let pos = rec ? rec.best : null;
     app.querySelectorAll('.choice').forEach(b => b.onclick = () => {
       app.querySelectorAll('.choice').forEach(x => x.classList.remove('selected'));
       b.classList.add('selected'); pos = b.dataset.pos; $('#go').disabled = false;
     });
     $('#go').onclick = () => {
-      state = L.newPlayer($('#name').value.trim() || '신인', pos);
+      state = L.newPlayer(name, pos);
+      if (scores) state.tryout = scores;
       save(); campScreen();
     };
-    if ($('#resume')) $('#resume').onclick = () => { state = saved; campScreen(); };
+    $('#home').onclick = startScreen;
   }
 
   // ---------- 캠프 ----------
@@ -97,25 +164,12 @@
   function minigameScreen(stat) {
     const type = (POSITIONS[state.position].games || {})[stat] || STATS[stat].game, level = state.levels[stat];
     const meta = Minigames.info(type);
-    render(`
-      <div class="topbar"><h2>${STATS[stat].icon} ${meta.title}</h2><span class="tag">Lv.${level}</span></div>
-      <p class="help">${meta.help}</p>
-      <div class="game-wrap">
-        <canvas id="cv" width="${Minigames.W * 2}" height="${Minigames.H * 2}"></canvas>
-        <div class="overlay" id="ov"><div class="big">준비됐나요?</div><button class="btn orange" id="start">훈련 시작</button></div>
-      </div>
-      <div class="row"><button class="btn ghost small" id="back">다른 훈련 고르기</button>
-        <button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button></div>`);
-    const cv = $('#cv');
-    const ctx = cv.getContext('2d'); ctx.scale(2, 2);
-    ctx.fillStyle = '#2f7d4a'; ctx.fillRect(0, 0, Minigames.W, Minigames.H);
+    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta.help, `Lv.${level}`,
+      `<button class="btn ghost small" id="back">다른 훈련 고르기</button>
+        <button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button>`));
     $('#back').onclick = campScreen;
     $('#skip').onclick = () => finishTraining(stat, 35);
-    $('#start').onclick = () => {
-      $('#ov').remove();
-      $('#back').disabled = true;
-      current = Minigames.run(type, cv, level, score => { current = null; finishTraining(stat, score); });
-    };
+    bindStage(type, level, score => finishTraining(stat, score), () => { $('#back').disabled = true; });
   }
 
   function finishTraining(stat, score) {
@@ -161,7 +215,7 @@
     const stats = POSITIONS[state.position].stats;
     render(`
       <h1>🏟️ 개막전</h1>
-      <p class="sub">4주간의 스프링캠프가 끝났습니다. 드디어 개막전!</p>
+      <p class="sub">${L.RULES.WEEKS}주간의 스프링캠프가 끝났습니다. 드디어 개막전!</p>
       <div class="card">${stats.map(statBlock).join('')}</div>
       <button class="btn orange" id="play">경기 시작</button>`);
     $('#play').onclick = playGame;

@@ -15,7 +15,7 @@ function playerLine(state) {
   const pos = POSITIONS[state.position];
   const levels = pos.stats.map(s => `${STATS[s].name} Lv.${state.levels[s]}`).join(', ');
   const counts = pos.stats.map(s => `${STATS[s].training} ${state.counts[s] || 0}회`).join(', ');
-  return `선수 이름: ${clean(state.name, 10)} / 포지션: ${pos.name}\n최종 능력치(1~10): ${levels}\n4주 훈련 횟수: ${counts}`;
+  return `선수 이름: ${clean(state.name, 10)} / 포지션: ${pos.name}\n최종 능력치(1~10): ${levels}\n${L.RULES.WEEKS}주 훈련 횟수: ${counts}`;
 }
 
 function eventText(game, name) {
@@ -69,7 +69,7 @@ function buildPrompt(kind, payload) {
     return {
       maxTokens: 500,
       system: `${SYSTEM_BASE} 너는 스프링캠프의 노련한 코치다. 반말로 짧고 따뜻하게 말한다.`,
-      user: `${playerLine(state)}\n\n${r.week}주차 훈련 결과 (총 4주 중):\n${detail}\n주간 평균 점수 ${r.avgScore}/50, 휴식 전 피로도 ${state.fatigue}%\n\n이번 주를 돌아보는 코치 한마디를 2~3문장으로 해라. 잘한 점 하나, 다음 주에 신경 쓸 점 하나를 구체적으로 말해라.${r.week >= 4 ? ' 이번이 마지막 주이니 개막전을 앞둔 응원으로 끝내라.' : ''}`,
+      user: `${playerLine(state)}\n\n${r.week}주차 훈련 결과 (총 ${L.RULES.WEEKS}주 중):\n${detail}\n주간 평균 점수 ${r.avgScore}/50, 휴식 전 피로도 ${state.fatigue}%\n\n이번 주를 돌아보는 코치 한마디를 2~3문장으로 해라. 잘한 점 하나, 다음 주에 신경 쓸 점 하나를 구체적으로 말해라.${r.week >= L.RULES.WEEKS ? ' 이번이 마지막 주이니 개막전을 앞둔 응원으로 끝내라.' : ''}`,
     };
   }
   throw new Error('unknown kind');
