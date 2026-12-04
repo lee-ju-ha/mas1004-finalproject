@@ -253,8 +253,10 @@
       L1 = legAt(t); L2 = legAt(t + Math.PI);
     }
     if (pose === 'jump') { L1 = [-0.9, 1.5]; L2 = [0.35, 1.0]; }
+    if (pose === 'duck') { L1 = [-1.2, 2.4]; L2 = [-0.9, 1.9]; } // 무릎 굽혀 숙이기
     if (pose === 'throw') { const k = Math.min(1, t * 1.5); L1 = [-0.7 * k, 0.35]; L2 = [0.15 + 0.5 * k, 0.5]; }
-    const hip = [X, Y - 14 * sc];
+    const drop = pose === 'duck' ? Math.round(9 * sc) : 0; // 숙이면 몸이 내려감
+    const hip = [X, Y - 14 * sc + drop];
     const seg = (p, a, len) => [p[0] - Math.sin(a) * len * f, p[1] + Math.cos(a) * len];
     const leg = (L, front) => {
       const knee = seg(hip, L[0], 6 * sc), foot = seg(knee, L[0] + L[1], 6 * sc), mid = seg(knee, L[0] + L[1], 2 * sc);
@@ -267,7 +269,7 @@
       lineP(ctx, mid[0], mid[1], foot[0], foot[1], legW, front ? cap : capD);
       fillP(ctx, INK, Math.round(foot[0]) - (f > 0 ? 1 : 2), Math.round(foot[1]), mini ? 2 : 4, mini ? 1 : 2);
     };
-    const sh = [X + lean + f * 0, Y - 24 * sc + (lean ? 2 : 0)];
+    const sh = [X + lean + f * 0, Y - 24 * sc + (lean ? 2 : 0) + drop];
     const arm = (a, front) => {
       const el = seg(sh, a, 5 * sc), hand = seg(sh, a, 9 * sc);
       if (OL) lineP(ctx, sh[0], sh[1], hand[0], hand[1], armW + 2, INK);
@@ -275,12 +277,12 @@
       lineP(ctx, el[0], el[1], hand[0], hand[1], armW, SKIN);
       return hand;
     };
-    const armBack = pose === 'throw' ? -2.4 + t * 3.6 : pose === 'run' ? -Math.sin(t) * 0.9 : pose === 'jump' ? -2.2 : pose === 'stumble' ? -2.6 : pose === 'bat' ? -1.2 : 0.3;
-    const armFront = pose === 'throw' ? 0.9 - t * 1.2 : pose === 'run' ? Math.sin(t) * 0.9 : pose === 'jump' ? -2.6 : pose === 'stumble' ? -2.0 : pose === 'bat' ? -1.0 : -0.2;
+    const armBack = pose === 'throw' ? -2.4 + t * 3.6 : pose === 'run' ? -Math.sin(t) * 0.9 : pose === 'jump' ? -2.2 : pose === 'stumble' ? -2.6 : pose === 'bat' ? -1.2 : pose === 'duck' ? -1.3 : 0.3;
+    const armFront = pose === 'throw' ? 0.9 - t * 1.2 : pose === 'run' ? Math.sin(t) * 0.9 : pose === 'jump' ? -2.6 : pose === 'stumble' ? -2.0 : pose === 'bat' ? -1.0 : pose === 'duck' ? -1.1 : -0.2;
     leg(L2, false);
     arm(armBack, false);
     // 몸통
-    const tw = Math.max(3, Math.round(9 * sc)), th = Math.round(12 * sc) + 1, tx = Math.round(X + lean - tw / 2 + (f > 0 ? 0.5 : -0.5)), ty = Math.round(Y - 26 * sc);
+    const tw = Math.max(3, Math.round(9 * sc)), th = Math.round(12 * sc) + 1, tx = Math.round(X + lean - tw / 2 + (f > 0 ? 0.5 : -0.5)), ty = Math.round(Y - 26 * sc) + drop;
     if (OL) fillP(ctx, INK, tx - 1, ty - 1, tw + 2, th + 1);
     fillP(ctx, shirt, tx, ty, tw, th - 1);
     fillP(ctx, shirtD, f > 0 ? tx : tx + tw - 1, ty, 1, th - 1);

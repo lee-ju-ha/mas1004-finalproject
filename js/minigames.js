@@ -91,7 +91,8 @@
   function control(level, N = TOTAL, pro = false) {
     const sf = (1.05 - level * 0.05) * (pro ? 1.4 : 1); // 프로 모드: 조준점이 더 빠름
     const zx = 186, zy = 78, zw = 108, zh = 150, cw = zw / 3, ch = zh / 3;
-    let results = [], target = randInt(0, 8), t = 0, mark = null;
+    const LIMIT = 5000; // 공 하나당 5초 안에 던지기
+    let results = [], target = randInt(0, 8), t = 0, mark = null, left = LIMIT;
     const ph = rand(0, 6);
     return {
       title: '제구 훈련', help: '움직이는 조준점이 빛나는 목표 칸에 들어왔을 때 스페이스바 또는 클릭!',
@@ -105,11 +106,14 @@
           this.fx.burst(mark.x, mark.y, mark.pts >= 10 ? '#ffd23f' : '#ffffff', mark.pts ? 12 : 5, 0.09);
           this.fx.pop(mark.pts ? `+${mark.pts}` : '볼', mark.x, mark.y - 20, mark.pts >= 10 ? '#ffd23f' : mark.pts ? '#fff' : '#ff8a95');
         }
-        if (mark && now > mark.until) { mark = null; target = randInt(0, 8); }
-        if (!mark) t += dt / 1000;
+        if (mark && now > mark.until) { mark = null; target = randInt(0, 8); left = LIMIT; }
+        if (!mark && !this.done && results.length < N) {
+          t += dt / 1000; left -= dt;
+          if (left <= 0) this.pitch(now, true); // 시간 초과 = 볼
+        }
       },
-      action(now) {
-        if (mark || this.done) return;
+      action(now) { if (!mark && !this.done && results.length < N) this.pitch(now, false); },
+      pitch(now, timeout) {
         const p = this.pos();
         const col = Math.floor((p.x - zx) / cw), row = Math.floor((p.y - zy) / ch);
         const inZone = col >= 0 && col < 3 && row >= 0 && row < 3;
@@ -118,6 +122,7 @@
         if (inZone && col === tc && row === tr) { pts = 10; label = '정확히 꽂혔다!'; }
         else if (inZone && Math.abs(col - tc) <= 1 && Math.abs(row - tr) <= 1) { pts = 5; label = '아깝다! 스트라이크'; }
         else if (inZone) { pts = 2.5; label = '스트라이크'; }
+        if (timeout) { pts = 0; label = '시간 초과! 볼'; }
         results.push({ ok: pts >= 5, pts });
         mark = { x: p.x, y: p.y, label, pts, t0: now, until: now + 900 };
         if (results.length >= N) this.doneAt = now + 900;
@@ -149,6 +154,13 @@
           A.ring(ctx, p.x, p.y, 12, '#ff3b4f', 1, 1);
           A.rect(ctx, p.x - 20, p.y - 1, 12, 2, '#ff3b4f'); A.rect(ctx, p.x + 8, p.y - 1, 12, 2, '#ff3b4f');
           A.rect(ctx, p.x - 1, p.y - 20, 2, 12, '#ff3b4f'); A.rect(ctx, p.x - 1, p.y + 8, 2, 12, '#ff3b4f');
+        }
+        if (!mark && results.length < N) { // 남은 시간
+          const sec = Math.max(0, left / 1000), cells = 10, lit = Math.ceil(sec / 0.5);
+          A.rect(ctx, 36, 80, 92, 34, '#10131b'); A.frame(ctx, 36, 80, 92, 34, '#2b3345', 1);
+          A.text(ctx, '남은 시간', 44, 96, 12, '#9aa3b5', 'left');
+          A.text(ctx, sec.toFixed(1), 120, 96, 12, sec < 2 ? '#ff4d5e' : '#ffd23f', 'right');
+          for (let k = 0; k < cells; k++) A.rect(ctx, 44 + k * 8, 102, 6, 6, k < lit ? (sec < 2 ? '#ff4d5e' : '#3ddc84') : '#3a4152');
         }
         A.scoreboard(ctx, this.board || '제구 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
       },
@@ -394,9 +406,17 @@
     const groundY = 264, px = 96, speed = 0.34 - level * 0.012, gravity = 0.003, jumpV = -0.7;
     const JUMP_COST = 30, RECOVER = 0.012 + level * 0.001;
     const KINDS = [{ name: '허들', w: 18, h: 34 }, { name: '베이스', w: 30, h: 14 }, { name: '타이어', w: 26, h: 26 }];
+    // 머리 높이로 날아오는 공: 땅에서 bottom~top 사이. 서 있거나 점프하면 맞고, ↓로 숙이면 피한다
+    const HIGH = { name: '날아오는 공', w: 22, h: 22, high: true, bottom: 58 };
+    const STAND_H = 70, DUCK_H = 50;
+    const input = mover();
+    let duckUntil = 0;
     let y = 0, vy = 0, sta = 100, tired = 0, obs = [], spawned = 0, next = 0, results = [], res = null, dist = 0, stumble = 0, airborne = false;
     return {
-      title: '체력 단련', help: '장애물이 오면 스페이스바(또는 ↑, 클릭)로 점프! 점프할 때마다 체력이 줄어드니 타이밍을 맞춰서 뛰세요.',
+      title: '체력 단련', help: '땅에 있는 장애물은 ↑(스페이스바)로 점프, 날아오는 공은 ↓로 숙이기!',
+      input,
+      ducking(now) { return y === 0 && (input.keys.ArrowDown || input.keys.s || now < duckUntil); },
+      tap(x, yy, now) { if (yy > H * 0.55) duckUntil = now + 600; else this.action(now); }, // 화면 아래쪽 터치 = 숙이기
       action(now) {
         if (y !== 0 || this.done) return;
         if (sta < JUMP_COST) { tired = now + 500; return; }
@@ -410,7 +430,7 @@
         if (y < 0 || vy < 0) { vy += gravity * dt; y += vy * dt; if (y >= 0) { y = 0; vy = 0; } }
         if (airborne && y === 0) { airborne = false; this.fx.dust(px, groundY, 8); }
         if (spawned < N && now > next) {
-          const k = KINDS[randInt(0, KINDS.length - 1)];
+          const k = spawned > 0 && Math.random() < 0.4 ? HIGH : KINDS[randInt(0, KINDS.length - 1)];
           obs.push({ ...k, x: W + 20 }); spawned++;
           next = now + rand(1300, 1900);
         }
@@ -418,12 +438,14 @@
           o.x -= speed * dt;
           if (!o.done) {
             const overlap = o.x < px + 12 && o.x + o.w > px - 12;
-            if (overlap && -y < o.h - 2) {
+            const bodyTop = -y + (this.ducking(now) ? DUCK_H : STAND_H);
+            const hit = o.high ? bodyTop > o.bottom + 2 && -y < o.bottom + o.h : -y < o.h - 2;
+            if (overlap && hit) {
               o.done = true; results.push({ ok: false, pts: 0 }); stumble = now + 500;
-              res = { ok: false, label: '걸려 넘어졌다!', until: now + 600 }; this.fx.dust(px + 10, groundY, 14);
+              res = { ok: false, label: o.high ? '공에 맞았다!' : '걸려 넘어졌다!', until: now + 600 }; this.fx.dust(px + 10, groundY, 14);
             } else if (o.x + o.w < px - 12) {
               o.done = true; results.push({ ok: true, pts: 10 });
-              res = { ok: true, label: '넘었다!', until: now + 500 }; this.fx.pop('+10', px + 30, groundY - 90, '#ffd23f');
+              res = { ok: true, label: o.high ? '피했다!' : '넘었다!', until: now + 500 }; this.fx.pop('+10', px + 30, groundY - 90, '#ffd23f');
             }
           }
         }
@@ -452,6 +474,10 @@
             A.rect(ctx, ox - 2, top - 2, o.w + 4, o.h + 2, A.INK);
             A.rect(ctx, ox, top + o.h - 6, o.w, 6, '#c9cfd8');
             A.rect(ctx, ox, top, o.w, o.h - 6, '#fafafa');
+          } else if (o.high) {
+            const cyb = groundY - o.bottom - o.h / 2;
+            A.trail(ctx, [1, 2, 3].map(d => ({ x: ox + o.w / 2 + d * 14, y: cyb })), 14);
+            A.ball(ctx, ox + o.w / 2, cyb, o.h / 2, now / 40);
           } else {
             const c2 = ox + o.w / 2, cy2 = top + o.h / 2;
             A.ellipse(ctx, c2, cy2, o.h / 2 + 2, o.h / 2 + 2, A.INK);
@@ -461,7 +487,7 @@
           }
         }
         A.shadow(ctx, px, groundY + 2, 18 + y / 10, 0.25 + y / 400);
-        A.player(ctx, px, groundY + y, { s: 1.05, helmet: true, pose: now < stumble ? 'stumble' : y < 0 ? 'jump' : 'run', t: dist / 9 });
+        A.player(ctx, px, groundY + y, { s: 1.05, helmet: true, pose: now < stumble ? 'stumble' : y < 0 ? 'jump' : this.ducking(now) ? 'duck' : 'run', t: dist / 9 });
         // 체력 게이지 (칸)
         A.rect(ctx, 8, 38, 176, 24, '#10131b'); A.frame(ctx, 8, 38, 176, 24, '#2b3345', 1);
         A.text(ctx, '체력', 16, 56, 12, '#fff', 'left');
@@ -574,8 +600,8 @@
     const onDown = ev => {
       ev.preventDefault();
       const now = performance.now(), p = toLocal(ev);
-      if (g.action) g.action(now);
       if (g.tap) g.tap(p.x, p.y, now);
+      else if (g.action) g.action(now);
       if (g.input) g.input.pointer = p;
     };
     const onMove = ev => { if (g.input && (ev.pointerType === 'mouse' || ev.buttons)) g.input.pointer = toLocal(ev); };
@@ -633,11 +659,11 @@
   // 시작 전 화면에 보여 줄 규칙 (조작 · 점수)
   const RULES = {
     velo: ['게이지가 오르내려요. 맨 위(MAX)에 가까울 때 스페이스바 또는 클릭으로 던져요.', '게이지 높이만큼 점수를 받아요. (1구 최대 10점)'],
-    control: ['조준점이 스트라이크존 위를 움직여요. 빛나는 목표 칸에 들어왔을 때 스페이스바 또는 클릭!', '목표 칸 10점 · 바로 옆 칸 5점 · 다른 스트라이크 2.5점 · 볼 0점'],
+    control: ['조준점이 스트라이크존 위를 움직여요. 빛나는 목표 칸에 들어왔을 때 스페이스바 또는 클릭!', '공 하나당 5초 안에 던져야 해요. 시간이 지나면 볼(0점)!', '목표 칸 10점 · 바로 옆 칸 5점 · 다른 스트라이크 2.5점 · 볼 0점'],
     batting: ['공이 홈플레이트에 닿는 순간 스페이스바 또는 클릭으로 스윙해요.', '직구, 체인지업(늦게 들어옴), 커브(마지막에 뚝 떨어짐)가 섞여 와요.', '홈런 10점 · 안타 5점 · 파울/헛스윙/루킹 0점'],
     grounder: ['공이 튀어나온 구멍의 키(Q W E / A S D / Z X C)를 누르거나 그 구멍을 클릭해요.', '빨리 잡으면 10점 · 늦게 잡으면 7점 · 놓치거나 다른 키 0점'],
     flyball: ['← → 키 또는 마우스로 글러브를 움직여 떨어지는 야구공을 받아요.', '야구공 10점 · 캔이나 새똥을 받으면 -5점'],
-    runner: ['장애물이 오면 스페이스바(또는 ↑, 클릭)로 점프해요.', '점프할 때마다 체력이 줄고, 체력이 모자라면 못 뛰어요. 필요할 때만 뛰세요!', '장애물을 넘을 때마다 10점'],
+    runner: ['땅에 있는 장애물은 ↑ 또는 스페이스바로 점프해요. (화면 위쪽 터치)', '머리 높이로 날아오는 공은 ↓를 누르고 있으면 숙여서 피해요. (화면 아래쪽 터치)', '점프할 때마다 체력이 줄어요. 숙이기는 체력이 들지 않아요. 장애물 하나를 넘거나 피할 때마다 10점'],
     blocking: ['원바운드 공이 튀는 방향으로 ← ↓ → 키 또는 화면 왼쪽·가운데·오른쪽을 클릭해요.', '바운드되기 전에 누르면 실패예요. 막으면 10점'],
   };
   function info(type) { const g = GAMES[type](1); return { title: g.title, help: g.help, rules: RULES[type] || [g.help] }; }
