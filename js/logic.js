@@ -445,7 +445,7 @@
   function campGuide(position) {
     const R = RULES;
     const fatigue = [
-      `훈련하면 피로가 쌓여요: 일반 훈련 +${R.TRAIN_FATIGUE}, 체력 단련은 +${R.STAMINA_TRAIN_FATIGUE}만.`,
+      `훈련하면 피로가 쌓여요: 일반 훈련 +${R.TRAIN_FATIGUE}, 체력 단련은 +${R.STAMINA_TRAIN_FATIGUE}.`,
       `체력 경험치가 높을수록 다른 훈련의 피로도 덜 쌓여요 (최소 +8).`,
       `매일 밤 ${R.NIGHT_RECOVERY}, 일요일 휴식일엔 ${R.REST_RECOVERY} 회복돼요.`,
       `피로 40% 이상이면 경험치 ×0.8, 70% 이상이면 ×0.5로 줄어요.`,
@@ -460,7 +460,7 @@
       '🏃 체력: 더 많은 이닝을 던질 수 있어요.',
     ] : [
       '🏏 타격: 개막전 타격 미니게임의 판정 구간이 넓어져요.',
-      `${STATS[POSITIONS[position].stats[1]].icon} ${STATS[POSITIONS[position].stats[1]].name}: 수비 미니게임이 쉬워지고, 호수비는 늘고 실책은 줄어요.`,
+      `${STATS[POSITIONS[position].stats[1]].icon} ${STATS[POSITIONS[position].stats[1]].name}: 수비가 쉬워지고, 호수비는 늘고 실책은 줄어요.`,
       '🏃 체력: 경기 후반(4번째 타석부터) 지치지 않아요.',
     ];
     return [
