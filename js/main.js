@@ -39,13 +39,16 @@
   }
 
   // 미니게임 화면 공통: 캔버스 + 시작 버튼. onDone(score)
-  function stageHtml(title, help, tag, buttons) {
+  // 시작 전 규칙 목록
+  function rulesHtml(rules, extra) {
+    return `<ul class="rules">${rules.concat(extra ? [extra] : []).map(r => `<li>${r}</li>`).join('')}</ul>`;
+  }
+  function stageHtml(title, meta, tag, buttons, extra) {
     return `
       <div class="topbar"><h2>${title}</h2><span class="tag">${tag}</span></div>
-      <p class="help">${help}</p>
       <div class="game-wrap">
         <canvas id="cv" width="${Minigames.W * 2}" height="${Minigames.H * 2}"></canvas>
-        <div class="overlay" id="ov"><div class="big">준비됐나요?</div><button class="btn orange" id="start">시작</button></div>
+        <div class="overlay" id="ov"><div class="big">준비됐나요?</div>${rulesHtml(meta.rules, extra ?? '5번 도전해요 · 50점 만점')}<button class="btn orange" id="start">시작</button></div>
       </div>
       <div class="row">${buttons}</div>`;
   }
@@ -65,7 +68,7 @@
     if (i >= L.TRYOUT_ORDER.length) return positionScreen(name, scores);
     const stat = L.TRYOUT_ORDER[i], type = STATS[stat].game, meta = Minigames.info(type);
     const done = score => tryoutResult(name, i, { ...scores, [stat]: score });
-    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta.help, `트라이아웃 ${i + 1} / ${L.TRYOUT_ORDER.length}`,
+    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta, `트라이아웃 ${i + 1} / ${L.TRYOUT_ORDER.length}`,
       `<button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button>`));
     $('#skip').onclick = () => done(35);
     bindStage(type, 1, done);
@@ -162,7 +165,7 @@
   function minigameScreen(stat) {
     const type = (POSITIONS[state.position].games || {})[stat] || STATS[stat].game, level = state.levels[stat];
     const meta = Minigames.info(type);
-    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta.help, `경험치 ${state.xp[stat]} / ${L.RULES.MAX_XP}`,
+    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta, `경험치 ${state.xp[stat]} / ${L.RULES.MAX_XP}`,
       `<button class="btn ghost small" id="back">다른 훈련 고르기</button>
         <button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button>`));
     $('#back').onclick = campScreen;
@@ -228,14 +231,14 @@
   // ---------- 개막전 직접 플레이 ----------
   function liveGameScreen() {
     const live = L.startLiveGame(state);
-    let finished = false;
+    let finished = false, lastGame = L.nextPlay(live).game;
     render(`
       <div class="topbar"><h2>🏟️ 개막전</h2><span class="tag" id="sum"></span></div>
       <p class="help" id="situ"></p>
       <div class="game-wrap">
         <canvas id="cv" width="${Minigames.W * 2}" height="${Minigames.H * 2}"></canvas>
-        <div class="overlay" id="ov"><div class="big">플레이볼!</div><button class="btn orange" id="start">첫 ${live.kind === 'pitcher' ? '타자 상대' : '플레이'} 시작</button></div>
-        <div class="overlay" id="msg" style="display:none"><div class="big" id="msgText"></div><p id="msgSub" style="margin:0"></p></div>
+        <div class="overlay" id="ov"><div class="big">플레이볼!</div>${rulesHtml(Minigames.info(L.nextPlay(live).game).rules, '개막전은 한 번씩만! 프로 상대라 훈련보다 빠르고 어려워요.')}<button class="btn orange" id="start">첫 ${live.kind === 'pitcher' ? '타자 상대' : '플레이'} 시작</button></div>
+        <div class="overlay" id="msg" style="display:none"><div class="big" id="msgText"></div><p id="msgSub" style="margin:0;white-space:pre-line;max-width:90%"></p></div>
       </div>
       <div class="row"><button class="btn ghost small" id="autoRest">남은 경기 자동 진행</button></div>
       <div class="card"><b>경기 기록</b><ol class="log" id="plays"></ol></div>`);
@@ -244,11 +247,13 @@
     const head = () => {
       $('#sum').textContent = L.liveSummary(live);
       const sp = L.nextPlay(live);
-      $('#situ').textContent = sp ? `${sp.title} · ${sp.label} — ${Minigames.info(sp.game).help}` : '경기 종료!';
+      $('#situ').textContent = sp ? `${sp.title} · ${sp.label}` : '경기 종료!';
     };
     const addLog = (spec, text) => { const li = document.createElement('li'); li.textContent = `${spec.title} · ${text}`; $('#plays').prepend(li); };
     function showMsg(text, then) {
-      $('#msgText').textContent = text; $('#msgSub').textContent = L.liveSummary(live);
+      const nx = L.nextPlay(live);
+      $('#msgText').textContent = text;
+      $('#msgSub').textContent = L.liveSummary(live) + (nx && nx.game !== lastGame ? `\n다음: ${nx.label} — ${Minigames.info(nx.game).rules[0]}` : '');
       $('#msg').style.display = '';
       setTimeout(() => { if (!cv.isConnected || finished) return; $('#msg').style.display = 'none'; then(); }, 1200);
     }
@@ -258,6 +263,7 @@
       if (live.done) return end();
       const spec = L.nextPlay(live); head();
       if (spec.auto) return showMsg(play(spec, null), step);
+      lastGame = spec.game;
       current = Minigames.run(spec.game, cv, spec.level, (score, results) => {
         current = null;
         showMsg(play(spec, (results && results[0]) || { pts: 0, kind: 'miss' }), step);

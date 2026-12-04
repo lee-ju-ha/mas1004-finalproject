@@ -630,7 +630,17 @@
     return { title: g.title, help: g.help, stop() { ended = true; cleanup(); } };
   }
 
-  function info(type) { const g = GAMES[type](1); return { title: g.title, help: g.help }; }
+  // 시작 전 화면에 보여 줄 규칙 (조작 · 점수)
+  const RULES = {
+    velo: ['게이지가 오르내려요. 맨 위(MAX)에 가까울 때 스페이스바 또는 클릭으로 던져요.', '게이지 높이만큼 점수를 받아요. (1구 최대 10점)'],
+    control: ['조준점이 스트라이크존 위를 움직여요. 빛나는 목표 칸에 들어왔을 때 스페이스바 또는 클릭!', '목표 칸 10점 · 바로 옆 칸 5점 · 다른 스트라이크 2.5점 · 볼 0점'],
+    batting: ['공이 홈플레이트에 닿는 순간 스페이스바 또는 클릭으로 스윙해요.', '직구, 체인지업(늦게 들어옴), 커브(마지막에 뚝 떨어짐)가 섞여 와요.', '홈런 10점 · 안타 5점 · 파울/헛스윙/루킹 0점'],
+    grounder: ['공이 튀어나온 구멍의 키(Q W E / A S D / Z X C)를 누르거나 그 구멍을 클릭해요.', '빨리 잡으면 10점 · 늦게 잡으면 7점 · 놓치거나 다른 키 0점'],
+    flyball: ['← → 키 또는 마우스로 글러브를 움직여 떨어지는 야구공을 받아요.', '야구공 10점 · 캔이나 새똥을 받으면 -5점'],
+    runner: ['장애물이 오면 스페이스바(또는 ↑, 클릭)로 점프해요.', '점프할 때마다 체력이 줄고, 체력이 모자라면 못 뛰어요. 필요할 때만 뛰세요!', '장애물을 넘을 때마다 10점'],
+    blocking: ['원바운드 공이 튀는 방향으로 ← ↓ → 키 또는 화면 왼쪽·가운데·오른쪽을 클릭해요.', '바운드되기 전에 누르면 실패예요. 막으면 10점'],
+  };
+  function info(type) { const g = GAMES[type](1); return { title: g.title, help: g.help, rules: RULES[type] || [g.help] }; }
 
   root.Minigames = { run, info, W, H };
 })(this);
