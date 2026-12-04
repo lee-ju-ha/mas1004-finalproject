@@ -6,8 +6,8 @@
   const RULES = {
     WEEKS: 2,
     DAYS_PER_WEEK: 7,        // 7일째는 휴식일
-    MAX_LEVEL: 10,
-    XP_PER_LEVEL: 6,         // 2주 캠프 기준. 예전 4주·12와 최종 레벨이 같게
+    MAX_XP: 50,              // 능력치마다 경험치 50점 만점. 화면에는 경험치만 보여 준다
+    MAX_LEVEL: 10,           // 미니게임 난이도·개막전 계산용 숨은 레벨 (경험치로 바로 정해짐)
     MAX_SCORE: 50,         // 미니게임 만점 (5번 × 10점)
     TRAIN_FATIGUE: 15,       // 일반 훈련 피로
     STAMINA_TRAIN_FATIGUE: 5,// 체력 단련 피로
@@ -52,6 +52,9 @@
   }
 
   // 미니게임 점수(0~50)로 훈련 적용. 새 상태와 결과 요약 반환.
+  // 경험치(0~50) → 숨은 레벨(1~10). 경험치가 오르면 바로 반영된다
+  function levelFromXp(xp) { return clamp(1 + Math.floor(xp * (RULES.MAX_LEVEL - 1) / RULES.MAX_XP), 1, RULES.MAX_LEVEL); }
+
   function applyTraining(state, stat, score) {
     if (!(stat in state.levels)) throw new Error('stat not for this position: ' + stat);
     if (isRestDay(state.day) || isCampOver(state)) throw new Error('no training today');
@@ -59,10 +62,11 @@
     const base = baseXp(score);
     const fMult = fatigueMult(state.fatigue);
     const repeatMult = streakOf(state, stat) >= 2 ? 0.8 : 1.0; // 3일 연속부터 효율 감소
-    const xpGain = round1(base * fMult * repeatMult);
+    const xpGain = round1(Math.min(base * fMult * repeatMult, RULES.MAX_XP - state.xp[stat])); // 50점에서 멈춤
 
     const s = structuredCloneSafe(state);
     s.xp[stat] = round1(s.xp[stat] + xpGain);
+    s.levels[stat] = levelFromXp(s.xp[stat]);
     s.counts[stat] += 1;
     const staminaLv = s.levels.stamina || 1;
     const addF = stat === 'stamina'
@@ -74,24 +78,16 @@
     return { state: s, result: { stat, score, baseXp: base, xpGain, fatigueMult: fMult, repeatMult } };
   }
 
-  // 휴식일: 피로 회복 + 주간 레벨업
+  // 휴식일: 피로 회복 + 주간 리포트 (경험치는 훈련 때 이미 반영됨)
   function restAndLevelUp(state) {
     if (!isRestDay(state.day)) throw new Error('not a rest day');
     const s = structuredCloneSafe(state);
     const week = weekOf(s.day);
-    const gains = {};
-    for (const stat of Object.keys(s.levels)) {
-      gains[stat] = 0;
-      while (s.xp[stat] >= RULES.XP_PER_LEVEL && s.levels[stat] < RULES.MAX_LEVEL) {
-        s.xp[stat] = round1(s.xp[stat] - RULES.XP_PER_LEVEL);
-        s.levels[stat] += 1;
-        gains[stat] += 1;
-      }
-      if (s.levels[stat] >= RULES.MAX_LEVEL) s.xp[stat] = 0;
-    }
-    s.fatigue = clamp(s.fatigue - RULES.REST_RECOVERY, 0, 100);
     const weekHistory = s.history.filter(h => weekOf(h.day) === week);
-    const report = { week, gains, levels: { ...s.levels }, trainings: weekHistory.length,
+    const gains = {};
+    for (const stat of Object.keys(s.xp)) gains[stat] = round1(weekHistory.filter(h => h.stat === stat).reduce((a, h) => a + h.xpGain, 0));
+    s.fatigue = clamp(s.fatigue - RULES.REST_RECOVERY, 0, 100);
+    const report = { week, gains, xp: { ...s.xp }, levels: { ...s.levels }, trainings: weekHistory.length,
       avgScore: weekHistory.length ? round1(weekHistory.reduce((a, h) => a + h.score, 0) / weekHistory.length) : 0 };
     s.weekReports.push(report);
     s.day += 1;
@@ -425,7 +421,7 @@
     if (cnt[least] === 0) msgs.push(`${STATS[least].training}은 한 번도 안 했던데, 다음 주엔 조금 챙겨 보자.`);
     if (state.fatigue >= 40) msgs.push('피로가 많이 쌓였어. 체력 단련으로 몸 관리를 해 두는 게 좋겠다.');
     const totalGain = Object.values(report.gains).reduce((a, b) => a + b, 0);
-    msgs.push(totalGain >= 3 ? '성장 속도가 훌륭하다. 이대로만 가자!' : '조급해하지 말고 꾸준히 하면 반드시 늘어.');
+    msgs.push(totalGain >= 30 ? '성장 속도가 훌륭하다. 이대로만 가자!' : '조급해하지 말고 꾸준히 하면 반드시 늘어.');
     return msgs.join(' ');
   }
 
@@ -448,7 +444,7 @@
   const Logic = {
     TRYOUT_ORDER, POSITION_ORDER, recommendPosition,
     startLiveGame, nextPlay, applyPlay, autoResult, finishLiveGame, liveSummary,
-    RULES, TOTAL_DAYS, DAY_NAMES, clamp, newPlayer, weekOf, dayOfWeek, isRestDay, isCampOver,
+    RULES, TOTAL_DAYS, levelFromXp, DAY_NAMES, clamp, newPlayer, weekOf, dayOfWeek, isRestDay, isCampOver,
     baseXp, fatigueMult, applyTraining, restAndLevelUp, simulateOpeningGame, fallbackCommentary,
     lineSummary, trainingVector, matchPlayer, fallbackMatchReason, fallbackCoach,
   };

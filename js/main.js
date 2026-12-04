@@ -3,7 +3,7 @@
   const { STATS, POSITIONS } = GameData;
   const L = GameLogic;
   const app = document.getElementById('app');
-  const SAVE_KEY = 'spring-camp-save';
+  const SAVE_KEY = 'spring-camp-save-v2'; // 경험치 방식이 바뀌어서 예전 저장은 쓰지 않음
   let state = null;
   let current = null; // 실행 중인 미니게임
 
@@ -115,10 +115,8 @@
 
   // ---------- 캠프 ----------
   function statBlock(s) {
-    const lv = state.levels[s], xp = state.xp[s];
-    const pct = lv >= L.RULES.MAX_LEVEL ? 100 : (xp / L.RULES.XP_PER_LEVEL) * 100;
-    return `<div class="stat"><div class="stat-head"><span>${STATS[s].icon} ${STATS[s].name}</span><span>Lv.${lv}
-      <small style="color:var(--muted)">(${lv >= L.RULES.MAX_LEVEL ? 'MAX' : `경험치 ${xp}/${L.RULES.XP_PER_LEVEL}`})</small></span></div>
+    const xp = state.xp[s], max = L.RULES.MAX_XP, pct = (xp / max) * 100;
+    return `<div class="stat"><div class="stat-head"><span>${STATS[s].icon} ${STATS[s].name}</span><span>${xp >= max ? 'MAX' : `경험치 ${xp}`} <small style="color:var(--muted)">/ ${max}</small></span></div>
       <div class="bar"><div style="width:${Math.min(100, pct)}%"></div></div></div>`;
   }
 
@@ -164,7 +162,7 @@
   function minigameScreen(stat) {
     const type = (POSITIONS[state.position].games || {})[stat] || STATS[stat].game, level = state.levels[stat];
     const meta = Minigames.info(type);
-    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta.help, `Lv.${level}`,
+    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta.help, `경험치 ${state.xp[stat]} / ${L.RULES.MAX_XP}`,
       `<button class="btn ghost small" id="back">다른 훈련 고르기</button>
         <button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button>`));
     $('#back').onclick = campScreen;
@@ -200,7 +198,7 @@
       <h2>📋 ${report.week}주차 리포트</h2>
       <div class="card">
         ${stats.map(st => `<div class="stat-head" style="padding:6px 0"><span>${STATS[st].icon} ${STATS[st].name}</span>
-          <span>Lv.${report.levels[st]} ${report.gains[st] ? `<b style="color:var(--good)">▲${report.gains[st]}</b>` : ''}</span></div>`).join('')}
+          <span>경험치 ${(report.xp || {})[st] ?? '-'} / ${L.RULES.MAX_XP} ${report.gains[st] ? `<b style="color:var(--good)">▲${report.gains[st]}</b>` : ''}</span></div>`).join('')}
         <p class="sub" style="margin:8px 0 0">훈련 ${report.trainings}회 · 평균 ${report.avgScore}점 / 50 · 피로 회복 → ${state.fatigue}%</p>
       </div>
       <div class="card"><b>🧢 코치 한마디</b><p class="coach" id="coach">코치가 이번 주 기록을 보고 있어요...</p></div>
@@ -219,8 +217,8 @@
       <div class="card">${stats.map(statBlock).join('')}</div>
       <div class="card"><b>모든 ${state.position === 'pitcher' ? '타자와의 승부' : '타석과 수비'}를 직접 해요</b>
         <p class="sub" style="margin:4px 0 0">${state.position === 'pitcher'
-          ? '타자마다 제구 1구로 승부해요. 구속 레벨이 높으면 삼진이 잘 나오고, 체력 레벨이 높으면 더 오래 던져요.'
-          : `타석마다 타격 1번(파울은 2번까지 다시), 수비 기회마다 ${STATS[stats[1]].training} 1번을 해요. 캠프에서 올린 레벨만큼 쉬워져요.`}</p></div>
+          ? '타자마다 제구 1구로 승부해요. 구속 경험치가 높으면 삼진이 잘 나오고, 체력 경험치가 높으면 더 오래 던져요.'
+          : `타석마다 타격 1번(파울은 2번까지 다시), 수비 기회마다 ${STATS[stats[1]].training} 1번을 해요. 캠프에서 쌓은 경험치만큼 쉬워져요.`}</p></div>
       <div class="row"><button class="btn orange" id="play">경기 시작</button>
         <button class="btn ghost small" id="auto">직접 하지 않고 자동으로 진행</button></div>`);
     $('#play').onclick = liveGameScreen;

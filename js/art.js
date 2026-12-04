@@ -188,7 +188,6 @@
     });
     fillP(ctx, '#000', 176, 2, 32, 11); fillP(ctx, '#2b3345', 176, 12, 32, 1);
     text(ctx, String(score), 410, 22, 12, '#ffd23f', 'right');
-    text(ctx, `Lv.${level}`, 470, 22, 12, '#9aa3b5', 'right');
   }
 
   // ---------- 공·글러브·소품 ----------

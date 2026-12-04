@@ -34,10 +34,10 @@ test('2주 = 14일, 훈련 12일 + 휴식 2일', () => {
   assert.strictEqual(st.day, 15);
 });
 
-test('2주 캠프 밸런스: 평균 35점이면 최종 Lv.5 근처', () => {
+test('2주 캠프 밸런스: 평균 35점으로 고르게 하면 능력치마다 경험치 20~35', () => {
   const S = ['batting', 'grounder', 'stamina'];
   const st = playCamp('infielder', s => S[s.day % 3], 35);
-  for (const s of S) assert.ok(st.levels[s] >= 4 && st.levels[s] <= 6, s + ' ' + st.levels[s]);
+  for (const s of S) assert.ok(st.xp[s] >= 20 && st.xp[s] <= 35, s + ' ' + st.xp[s]);
 });
 
 test('경험치 = 점수(50점 만점) ÷ 5, 소수점 첫째 자리', () => {
@@ -91,11 +91,25 @@ test('3일 연속 같은 훈련은 효율 감소', () => {
   assert.strictEqual(L.applyTraining(st, 'stamina', 30).result.repeatMult, 0.8);
 });
 
-test('주간 레벨업과 최대 레벨', () => {
-  const st = playCamp('pitcher', () => 'velo', 50);
-  assert.ok(st.levels.velo >= 8, 'velo ' + st.levels.velo);
-  assert.ok(st.levels.velo <= L.RULES.MAX_LEVEL);
-  assert.strictEqual(st.levels.control, 1);
+test('경험치는 훈련 즉시 반영되고 50점에서 멈춘다', () => {
+  let st = L.newPlayer('a', 'pitcher');
+  st = L.applyTraining(st, 'velo', 40).state;
+  assert.strictEqual(st.xp.velo, 8);
+  assert.strictEqual(st.levels.velo, L.levelFromXp(8)); // 휴식일 전에도 바로 반영
+  const full = playCamp('pitcher', () => 'velo', 50);
+  assert.strictEqual(full.xp.velo, L.RULES.MAX_XP);
+  assert.strictEqual(full.levels.velo, L.RULES.MAX_LEVEL);
+  assert.strictEqual(full.levels.control, 1);
+  assert.strictEqual(L.levelFromXp(0), 1);
+  assert.strictEqual(L.levelFromXp(50), 10);
+});
+
+test('주간 리포트: 그 주에 얻은 경험치', () => {
+  let st = L.newPlayer('a', 'catcher');
+  for (let i = 0; i < 6; i++) st = L.applyTraining(st, 'batting', 25).state;
+  const { report } = L.restAndLevelUp(st);
+  assert.strictEqual(report.gains.batting, st.xp.batting);
+  assert.strictEqual(report.gains.blocking, 0);
 });
 
 test('개막전 시뮬레이션은 항상 끝나고 결과가 말이 된다', () => {

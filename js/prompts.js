@@ -13,9 +13,9 @@ function clean(s, max) { return String(s == null ? '' : s).replace(/[\r\n]+/g, '
 
 function playerLine(state) {
   const pos = POSITIONS[state.position];
-  const levels = pos.stats.map(s => `${STATS[s].name} Lv.${state.levels[s]}`).join(', ');
+  const levels = pos.stats.map(s => `${STATS[s].name} ${state.xp[s]}/${L.RULES.MAX_XP}`).join(', ');
   const counts = pos.stats.map(s => `${STATS[s].training} ${state.counts[s] || 0}회`).join(', ');
-  return `선수 이름: ${clean(state.name, 10)} / 포지션: ${pos.name}\n최종 능력치(1~10): ${levels}\n${L.RULES.WEEKS}주 훈련 횟수: ${counts}`;
+  return `선수 이름: ${clean(state.name, 10)} / 포지션: ${pos.name}\n최종 경험치(50점 만점): ${levels}\n${L.RULES.WEEKS}주 훈련 횟수: ${counts}`;
 }
 
 function eventText(game, name) {
@@ -64,7 +64,7 @@ function buildPrompt(kind, payload) {
     const detail = stats.map(s => {
       const hs = week.filter(h => h.stat === s);
       const avg = hs.length ? Math.round(hs.reduce((a, h) => a + h.score, 0) / hs.length) : '-';
-      return `${STATS[s].training}: ${hs.length}회, 평균 점수 ${avg}/50, 레벨 ${r.levels[s]}${r.gains[s] ? ` (+${r.gains[s]})` : ''}`;
+      return `${STATS[s].training}: ${hs.length}회, 평균 점수 ${avg}/50, 경험치 ${(r.xp || {})[s] ?? '-'}/${L.RULES.MAX_XP}${r.gains[s] ? ` (이번 주 +${r.gains[s]})` : ''}`;
     }).join('\n');
     return {
       maxTokens: 500,
