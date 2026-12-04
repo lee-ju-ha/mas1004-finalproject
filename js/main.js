@@ -263,7 +263,7 @@
       current = Minigames.run(spec.game, cv, spec.level, (score, results) => {
         current = null;
         showMsg(play(spec, (results && results[0]) || { pts: 0, kind: 'miss' }), step);
-      }, { rounds: 1, quick: true, board: spec.title });
+      }, { rounds: 1, quick: true, board: spec.title, pro: true });
     }
     function end() {
       if (finished) return; finished = true;

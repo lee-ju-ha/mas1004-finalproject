@@ -233,3 +233,18 @@ test('직접 하는 개막전: 레벨이 높을수록 자동 진행 성적이 �
   assert.ok(avg(9, 'pitcher') > avg(2, 'pitcher'));
   assert.ok(avg(9, 'outfielder') > avg(2, 'outfielder'));
 });
+
+test('개막전은 프로 상대라 완벽한 플레이도 항상 성공하지는 않는다', () => {
+  let hitOnPerfect = 0, caughtHits = 0;
+  for (let s = 1; s <= 300; s++) {
+    const p = L.startLiveGame({ position: 'pitcher', levels: { velo: 5, control: 5, stamina: 5 } }, seeded(s));
+    L.applyPlay(p, { pts: 10 }, seeded(s * 7));
+    if (p.line.hits) hitOnPerfect++;
+    const f = L.startLiveGame({ position: 'outfielder', levels: { batting: 5, flyball: 5, stamina: 5 } }, seeded(s));
+    f.timeline.forEach(t => { t.walk = false; });
+    L.applyPlay(f, { kind: 'hit', pts: 5 }, seeded(s * 11));
+    if (f.line.hits === 0) caughtHits++;
+  }
+  assert.ok(hitOnPerfect > 10 && hitOnPerfect < 100, 'perfect pitch hits ' + hitOnPerfect);
+  assert.ok(caughtHits > 40 && caughtHits < 150, 'caught hits ' + caughtHits);
+});

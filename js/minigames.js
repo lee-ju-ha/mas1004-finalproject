@@ -13,7 +13,7 @@
   function plate(ctx, x, y, w) { A.poly(ctx, [[x - w, y], [x + w, y], [x + w, y + w * 0.45], [x, y + w * 0.9], [x - w, y + w * 0.45]], '#ffffff'); }
 
   // ---------- 1. 구속: 파워 게이지 ----------
-  function velo(level, N = TOTAL) {
+  function velo(level, N = TOTAL, pro = false) {
     const speed = 1.4 - level * 0.07; // 초당 왕복 정도
     let phase = 0, results = [], flash = null, best = 0;
     const kmhOf = v => Math.round(118 + v * 0.27 + level * 1.5);
@@ -88,8 +88,8 @@
   }
 
   // ---------- 2. 제구: 스트라이크존 목표 칸 ----------
-  function control(level, N = TOTAL) {
-    const sf = 1.05 - level * 0.05;
+  function control(level, N = TOTAL, pro = false) {
+    const sf = (1.05 - level * 0.05) * (pro ? 1.4 : 1); // 프로 모드: 조준점이 더 빠름
     const zx = 186, zy = 78, zw = 108, zh = 150, cw = zw / 3, ch = zh / 3;
     let results = [], target = randInt(0, 8), t = 0, mark = null;
     const ph = rand(0, 6);
@@ -156,11 +156,12 @@
   }
 
   // ---------- 3. 타격: 타이밍 스윙 ----------
-  function batting(level, N = TOTAL) {
-    const perfectW = 45 + level * 4, goodW = 100 + level * 6;
+  function batting(level, N = TOTAL, pro = false) {
+    const tight = pro ? 0.65 : 1; // 프로 모드: 판정 구간이 좁고 공이 빠름
+    const perfectW = (45 + level * 4) * tight, goodW = (100 + level * 6) * tight;
     const y0 = 128, y1 = 270;
     let results = [], pitch = null, res = null, swingAt = null, hitBall = null;
-    function newPitch(now) { const d = rand(650, 1000); pitch = { r: now + rand(500, 1100), d, swung: false }; pitch.ideal = pitch.r + d; }
+    function newPitch(now) { const d = pro ? rand(420, 800) : rand(650, 1000); pitch = { r: now + rand(500, 1100), d, swung: false }; pitch.ideal = pitch.r + d; }
     return {
       title: '타격 훈련', help: '공이 홈플레이트에 닿는 순간 스페이스바 또는 클릭으로 스윙!',
       update(dt, now) {
@@ -237,8 +238,8 @@
 
   // ---------- 4. 땅볼 처리: 두더지잡기 ----------
   // 3x3 구멍에서 공이 튀어 오르면 해당 키(Q W E / A S D / Z X C)를 눌러 잡는다.
-  function grounder(level, N = TOTAL) {
-    const show = 1150 - level * 45;
+  function grounder(level, N = TOTAL, pro = false) {
+    const show = (1000 + (level - 1) * 40) * (pro ? 0.7 : 1); // 레벨이 높을수록 오래 보임
     const CODES = ['KeyQ', 'KeyW', 'KeyE', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'KeyC'];
     const NUM = ['Numpad7', 'Numpad8', 'Numpad9', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad1', 'Numpad2', 'Numpad3'];
     const LABEL = ['Q', 'W', 'E', 'A', 'S', 'D', 'Z', 'X', 'C'];
@@ -312,9 +313,9 @@
 
   // ---------- 5. 뜬공 처리: 야구공만 골라 받기 ----------
   // 위에서 야구공, 캔, 새똥이 떨어진다. ← → 키로 글러브를 움직여 야구공만 받는다.
-  function flyball(level, N = TOTAL) {
-    const BALLS = N, gloveY = 236, gloveW = 56 + level * 3, keySpeed = 0.42 + level * 0.01;
-    const fall = 0.12 + 0.004 * (10 - level); // px/ms
+  function flyball(level, N = TOTAL, pro = false) {
+    const BALLS = N, gloveY = 236, gloveW = 56 + level * 3 - (pro ? 12 : 0), keySpeed = 0.42 + level * 0.01;
+    const fall = (0.12 + 0.004 * (10 - level)) * (pro ? 1.35 : 1); // px/ms
     const queue = [];
     for (let i = 0; i < BALLS; i++) queue.push('ball');
     for (let i = 0; i < (N >= 5 ? 7 : 2); i++) queue.push(i % 2 ? 'can' : 'poop');
@@ -382,7 +383,7 @@
 
   // ---------- 6. 체력 단련: 장애물 러너 ----------
   // 선수가 계속 달리고, 다가오는 장애물을 스페이스바(↑, 클릭)로 뛰어넘는다. 점프마다 체력이 줄어든다.
-  function runner(level, N = TOTAL) {
+  function runner(level, N = TOTAL, pro = false) {
     const groundY = 264, px = 96, speed = 0.34 - level * 0.012, gravity = 0.003, jumpV = -0.7;
     const JUMP_COST = 30, RECOVER = 0.012 + level * 0.001;
     const KINDS = [{ name: '허들', w: 18, h: 34 }, { name: '베이스', w: 30, h: 14 }, { name: '타이어', w: 26, h: 26 }];
@@ -468,8 +469,8 @@
   }
 
   // ---------- 7. 블로킹 ----------
-  function blocking(level, N = TOTAL) {
-    const travel = 1100, bounceAt = 0.55, react = 620 - level * 25;
+  function blocking(level, N = TOTAL, pro = false) {
+    const travel = 1100, bounceAt = 0.55, react = (520 + (level - 1) * 20) * (pro ? 0.75 : 1); // 레벨이 높을수록 반응 시간 여유
     const dirs = ['left', 'center', 'right'];
     const dirX = { left: W / 2 - 110, center: W / 2, right: W / 2 + 110 }, dirN = { left: -1, center: 0, right: 1 };
     let results = [], b = null, res = null, next = 0, pose = 'center', poseAt = 0;
@@ -477,7 +478,7 @@
       title: '블로킹 훈련', help: '원바운드 공이 튀는 방향으로! ← ↓ → 키 또는 화면 왼쪽/가운데/오른쪽 클릭',
       update(dt, now) {
         if ((!b || b.done) && results.length < N && now > next) {
-          b = { dir: dirs[randInt(0, 2)], t0: now, fake: rand(-40, 40) };
+          b = { dir: dirs[randInt(0, 2)], t0: now, fake: pro ? rand(-70, 70) : rand(-40, 40) };
           b.bounceT = b.t0 + travel * bounceAt; b.end = b.bounceT + react;
           pose = 'center';
         }
@@ -537,14 +538,14 @@
 
   // 미니게임 실행기. onDone(score) 호출. stop() 반환.
   // 장면은 240×160 도트 캔버스에 그린 뒤 화면 캔버스에 4배(논리 좌표 2배)로 키워서 보여준다.
-  // opts.rounds: 몇 번 할지(기본 5), opts.board: 전광판 제목, opts.quick: 끝 카드 없이 바로 결과 (개막전용)
+  // opts.rounds: 몇 번 할지(기본 5), opts.board: 전광판 제목, opts.quick: 끝 카드 없이 바로 결과, opts.pro: 프로 모드(더 어려움) (개막전용)
   function run(type, canvas, level, onDone, opts) {
     opts = opts || {};
     const ctx = canvas.getContext('2d');
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     const scene = document.createElement('canvas'); scene.width = A.PW; scene.height = A.PH;
     const sctx = scene.getContext('2d');
-    const g = GAMES[type](level, opts.rounds || TOTAL);
+    const g = GAMES[type](level, opts.rounds || TOTAL, !!opts.pro);
     g.board = opts.board || null;
     const fx = A.createFx();
     g.fx = fx;

@@ -267,16 +267,17 @@
     const say = text => { live.log.push(text); return text; };
     if (live.kind === 'pitcher') {
       const { velo, control } = live.levels, l = live.line, pts = result ? result.pts : 0;
-      const tiredHit = spec.tired ? 0.06 : 0;
+      const tiredHit = spec.tired ? 0.08 : 0;
       let ev;
-      if (pts >= 10) ev = rng() < 0.45 + velo * 0.04 ? 'K' : 'OUT';
-      else if (pts >= 5) ev = rng() < Math.max(0.1, 0.32 - velo * 0.015) + tiredHit ? 'HIT' : rng() < 0.15 + velo * 0.02 ? 'K' : 'OUT';
-      else if (pts > 0) ev = rng() < Math.max(0.2, 0.5 - velo * 0.015) + tiredHit ? 'HIT' : 'OUT';
+      // 프로 타자 상대: 완벽한 공도 맞을 수 있다
+      if (pts >= 10) ev = rng() < 0.12 + tiredHit ? 'HIT' : rng() < 0.3 + velo * 0.04 ? 'K' : 'OUT';
+      else if (pts >= 5) ev = rng() < Math.max(0.2, 0.45 - velo * 0.015) + tiredHit ? 'HIT' : rng() < 0.1 + velo * 0.02 ? 'K' : 'OUT';
+      else if (pts > 0) ev = rng() < Math.max(0.35, 0.65 - velo * 0.015) + tiredHit ? 'HIT' : 'OUT';
       else ev = 'BB';
       let text;
       if (ev === 'K' || ev === 'OUT') { live.outs++; if (ev === 'K') { l.ks++; text = '삼진!'; } else text = '범타 처리, 아웃!'; }
       else if (ev === 'BB') { l.bbs++; live.innRuns += walk(live.bases); text = '볼넷...'; }
-      else if (rng() < 0.12 - control * 0.006) {
+      else if (rng() < 0.18 - control * 0.008) {
         l.hits++; l.hrs++; const r = 1 + live.bases.reduce((a, b) => a + b, 0); live.bases = [0, 0, 0]; live.innRuns += r;
         live.events.push({ inning: live.inning, type: 'HR', runs: r }); text = `홈런을 맞았다... ${r}실점`;
       } else { l.hits++; const r = single(live.bases); live.innRuns += r; text = r ? `안타 허용, ${r}실점` : '안타 허용'; }
@@ -302,6 +303,7 @@
         if (kind === 'foul' && live.fouls < 2) { live.fouls++; return say('파울! 한 번 더'); }
         l.pa++; l.ab++;
         if (kind === 'hr') { l.hits++; l.hr++; const rbi = 1 + (rng() < 0.4 ? 1 : 0); l.rbi += rbi; live.events.push({ inning: inn, type: 'HR', rbi }); text = `홈런!! ${rbi}타점`; }
+        else if (kind === 'hit' && rng() < 0.3) { live.events.push({ inning: inn, type: 'OUT' }); text = '잘 맞았지만 야수 정면... 아웃'; }
         else if (kind === 'hit' && rng() < 0.25) { l.hits++; l.doubles++; const rbi = rng() < 0.4 ? 1 : 0; l.rbi += rbi; live.events.push({ inning: inn, type: 'DOUBLE', rbi }); text = rbi ? '2루타! 1타점' : '2루타!'; }
         else if (kind === 'hit') { l.hits++; const rbi = rng() < 0.25 ? 1 : 0; l.rbi += rbi; live.events.push({ inning: inn, type: 'HIT', rbi }); text = rbi ? '적시타! 1타점' : '안타!'; }
         else if (kind === 'foul') { live.events.push({ inning: inn, type: 'OUT' }); text = '파울 끝에 뜬공 아웃'; }
@@ -311,6 +313,7 @@
     } else {
       const pts = result ? result.pts : 0, def = live.levels[live.defStat];
       if (pts <= 0) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '실책... 공을 놓쳤다'; }
+      else if (pts < 10 && rng() < 0.35 - def * 0.02) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '한 박자 늦었다... 실책'; }
       else if (pts >= 10 && rng() < 0.4 + def * 0.05) { l.nicePlays++; live.events.push({ inning: inn, type: 'NICE_PLAY', stat: live.defStat }); text = '호수비!!'; }
       else { live.events.push({ inning: inn, type: 'ROUTINE', stat: live.defStat }); text = '깔끔하게 처리'; }
     }
