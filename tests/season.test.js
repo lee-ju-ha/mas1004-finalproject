@@ -97,3 +97,16 @@ test('리그 서버: 결과 검사, 양 팀 기록, 너무 잦은 전송 차단'
   assert.strictEqual((await LG.handle(store, 'POST', { team: 'nc', opponent: 'kt', result: 'L', us: 0, them: 1 }, '1.1.1.1'))[0], 429);
   assert.strictEqual((await LG.handle(store, 'POST', { team: 'nc', opponent: 'kt', result: 'L', us: 0, them: 1 }, '2.2.2.2'))[0], 200);
 });
+
+test('리그 저장소: 환경 변수 앞부분(STORAGE 등)이 달라도 찾는다', () => {
+  const LG = require('../api/_league.js');
+  const keep = { ...process.env };
+  for (const k of Object.keys(process.env)) if (/REST_(API_)?(URL|TOKEN)$/.test(k)) delete process.env[k];
+  assert.strictEqual(LG.upstash(), null);
+  process.env.STORAGE_KV_REST_API_URL = 'https://x.upstash.io'; process.env.STORAGE_KV_REST_API_TOKEN = 't';
+  assert.ok(LG.upstash());
+  delete process.env.STORAGE_KV_REST_API_URL; delete process.env.STORAGE_KV_REST_API_TOKEN;
+  process.env.UPSTASH_REDIS_REST_URL = 'https://x.upstash.io'; process.env.UPSTASH_REDIS_REST_TOKEN = 't';
+  assert.ok(LG.upstash());
+  process.env = keep;
+});

@@ -18,8 +18,10 @@ const OPPOSITE = { W: 'L', L: 'W', D: 'D' };
 
 // Upstash REST 저장소 (설치할 패키지 없음, fetch만 사용)
 function upstash() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  // Vercel이 붙이는 이름은 앞부분(Custom Prefix)에 따라 달라짐: KV_REST_API_URL, STORAGE_KV_REST_API_URL, UPSTASH_REDIS_REST_URL 등
+  const find = ends => { const k = Object.keys(process.env).find(n => ends.some(e => n === e || n.endsWith('_' + e)) && process.env[n]); return k ? process.env[k] : ''; };
+  const url = find(['KV_REST_API_URL', 'REDIS_REST_URL', 'REST_API_URL']);
+  const token = find(['KV_REST_API_TOKEN', 'REDIS_REST_TOKEN', 'REST_API_TOKEN']);
   if (!url || !token) return null;
   const call = async cmds => {
     const res = await fetch(`${url.replace(/\/$/, '')}/pipeline`, {
