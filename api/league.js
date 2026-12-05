@@ -11,6 +11,6 @@ module.exports = async (req, res) => {
     res.status(status).json(json);
   } catch (e) {
     console.error('[league]', e.message);
-    res.status(502).json({ ok: false, error: 'store failed' });
+    res.status(200).json({ ok: false, error: 'store failed' }); // 200으로 답해 화면은 순위표만 숨김
   }
 };

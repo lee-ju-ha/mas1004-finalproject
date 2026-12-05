@@ -27,8 +27,11 @@ function upstash() {
     const res = await fetch(`${url.replace(/\/$/, '')}/pipeline`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmds),
     });
-    if (!res.ok) throw new Error(`store ${res.status}`);
-    return (await res.json()).map(r => r.result);
+    if (!res.ok) throw new Error(`store ${res.status} ${(await res.text()).slice(0, 80)}`);
+    const out = await res.json();
+    const bad = out.find(r => r && r.error);
+    if (bad) throw new Error(`store cmd ${bad.error}`.slice(0, 120));
+    return out.map(r => r.result);
   };
   return {
     async hincr(fields) { await call(fields.map(f => ['HINCRBY', KEY, f, 1])); },
