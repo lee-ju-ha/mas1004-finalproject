@@ -57,6 +57,7 @@
         </ol>
         <button class="btn orange" id="play">플레이</button>
       </div>
+      <div class="card" id="league" style="display:none"></div>
       ${played ? `<div class="card"><b>내 전적</b>
         <p style="font-size:20px;margin:6px 0">${S.recordText(rec.total)} <small class="sub">승률 ${S.winRate(rec.total)}</small></p>
         <ol class="log">${rec.games.slice(0, 5).map(g => `<li>${team(g.team)} ${g.us} : ${g.them} ${team(g.opponent)} · ${S.RESULT_LABEL[g.result]}</li>`).join('')}</ol>
@@ -69,6 +70,31 @@
       if (b.dataset.armed) { save = { record: S.newRecord() }; store(); startScreen(); return; }
       b.dataset.armed = '1'; b.textContent = '정말 지울까요? (한 번 더 누르기)';
     };
+    showLeague();
+  }
+
+  // ---------- 리그 순위 (모든 유저 결과) ----------
+  // 서버 저장소가 없거나 실패하면 null → 순위표를 숨기고 게임은 그대로
+  async function leagueApi(body) {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const res = await fetch('/api/league', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal } : { signal: ctrl.signal });
+      const json = await res.json();
+      return json && json.ok ? json.teams : null;
+    } catch (e) { return null; } finally { clearTimeout(timer); }
+  }
+  async function showLeague() {
+    const teams = await leagueApi();
+    const box = $('#league');
+    if (!teams || !box) return;
+    const rows = S.standings(teams);
+    const games = rows.reduce((a, r) => a + r.W + r.D / 2, 0); // 한 경기 = 한 팀 승 1, 또는 두 팀 무 1씩
+    box.innerHTML = `<b>리그 순위</b><p class="sub" style="margin:4px 0 8px">모든 플레이어의 경기 결과를 합친 순위예요. (지금까지 ${games}경기)</p>
+      <div style="overflow-x:auto"><table class="linescore standings">
+        <tr><th>순위</th><th>구단</th><th>승</th><th>무</th><th>패</th><th class="r">승률</th></tr>
+        ${rows.map(r => `<tr${r.id === save.team ? ' class="me"' : ''}><td>${r.games ? r.rank : "-"}</td><th>${r.name}</th><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td class="r">${r.pct === null ? '-' : r.pct.toFixed(3).replace(/^0/, '')}</td></tr>`).join('')}
+      </table></div>`;
+    box.style.display = '';
   }
 
   // ---------- 구단 선택 ----------
@@ -199,6 +225,9 @@
       const game = L.finishLiveGame(live), score = S.teamScore(game);
       save.record = S.addResult(save.record, myTeam, opp, score, L.lineSummary(game)); store();
       resultScreen(myTeam, opp, pos, game, score);
+      leagueApi({ team: myTeam, opponent: opp, result: score.result, us: score.usRuns, them: score.themRuns }).then(t => {
+        if (t && $('#leagueNote')) $('#leagueNote').textContent = '리그 순위에 반영됐어요!';
+      });
     }
     head();
     $('#start').onclick = () => { $('#ov').remove(); step(); };
@@ -229,7 +258,8 @@
         <p style="margin:6px 0 0">${L.lineSummary(game)}</p>
         <p class="sub" style="margin:4px 0 0">평가: ${game.rating.label.replace('개막전 ', '')}</p></div>
       <div class="card"><b>전적</b>
-        <p style="margin:6px 0 0">${team(myTeam)}: ${S.recordText(mine)} · 전체 ${S.recordText(save.record.total)} (승률 ${S.winRate(save.record.total)})</p></div>
+        <p style="margin:6px 0 0">${team(myTeam)}: ${S.recordText(mine)} · 전체 ${S.recordText(save.record.total)} (승률 ${S.winRate(save.record.total)})</p>
+        <p class="sub" id="leagueNote" style="margin:4px 0 0"></p></div>
       <div class="row"><button class="btn orange" id="next">다음 경기</button>
         <button class="btn" id="again">연습부터 다시</button>
         <button class="btn ghost small" id="home">처음으로</button></div>`);

@@ -72,3 +72,28 @@ test('전적 기록', () => {
   assert.strictEqual(S.winRate(r.teams.kia), '1.000');
   assert.strictEqual(r.games[0].team, 'lotte');
 });
+
+test('리그 순위: 승률 순, 같은 기록은 같은 순위', () => {
+  const rows = S.standings({ kia: { W: 3, D: 0, L: 1 }, lg: { W: 1, D: 1, L: 1 }, nc: { W: 3, D: 0, L: 1 } });
+  assert.strictEqual(rows.length, 10);
+  assert.deepStrictEqual(rows.slice(0, 3).map(r => [r.id, r.rank]), [['kia', 1], ['nc', 1], ['lg', 3]]);
+  assert.strictEqual(rows[3].games, 0);
+});
+
+test('리그 서버: 결과 검사, 양 팀 기록, 너무 잦은 전송 차단', async () => {
+  const LG = require('../api/_league.js');
+  assert.deepStrictEqual(LG.TEAM_IDS, S.TEAMS.map(t => t.id)); // 화면과 서버의 구단 id가 같아야 함
+  assert.strictEqual(LG.validate({ team: 'kia', opponent: 'kia', result: 'W', us: 3, them: 1 }), null);
+  assert.strictEqual(LG.validate({ team: 'kia', opponent: 'lg', result: 'W', us: 1, them: 3 }), null);
+  assert.strictEqual(LG.validate({ team: 'kia', opponent: 'lg', result: 'D', us: 2, them: 2.5 }), null);
+  assert.ok(LG.validate({ team: 'kia', opponent: 'lg', result: 'D', us: 2, them: 2 }));
+  assert.strictEqual((await LG.handle(null, 'GET'))[0], 503);
+  const store = LG.memoryStore();
+  const [st, json] = await LG.handle(store, 'POST', { team: 'kia', opponent: 'lg', result: 'W', us: 5, them: 3 }, '1.1.1.1');
+  assert.strictEqual(st, 200);
+  assert.deepStrictEqual(json.teams.kia, { W: 1, D: 0, L: 0 });
+  assert.deepStrictEqual(json.teams.lg, { W: 0, D: 0, L: 1 });
+  for (let i = 1; i < LG.RATE_MAX; i++) await LG.handle(store, 'POST', { team: 'nc', opponent: 'kt', result: 'L', us: 0, them: 1 }, '1.1.1.1');
+  assert.strictEqual((await LG.handle(store, 'POST', { team: 'nc', opponent: 'kt', result: 'L', us: 0, them: 1 }, '1.1.1.1'))[0], 429);
+  assert.strictEqual((await LG.handle(store, 'POST', { team: 'nc', opponent: 'kt', result: 'L', us: 0, them: 1 }, '2.2.2.2'))[0], 200);
+});

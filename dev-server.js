@@ -7,6 +7,8 @@ const path = require('node:path');
 
 loadEnv(path.join(__dirname, '.env'));
 const { askModel, validate, MODEL } = require('./api/_baze.js');
+const league = require('./api/_league.js');
+const leagueStore = league.upstash() || league.memoryStore(); // 로컬에서는 메모리에 (껐다 켜면 사라짐)
 const PORT = Number(process.env.PORT) || 8080;
 const API_KEY = process.env.BAZE_API_KEY || '';
 
@@ -37,6 +39,12 @@ function send(res, status, obj) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/health') return send(res, 200, { ai: Boolean(API_KEY), model: MODEL });
+  if (url.pathname === '/api/league') {
+    let body = null;
+    if (req.method === 'POST') { try { body = JSON.parse(await readBody(req)); } catch (e) {} }
+    try { const [status, json] = await league.handle(leagueStore, req.method, body, req.socket.remoteAddress); return send(res, status, json); }
+    catch (e) { console.error('[league]', e.message); return send(res, 502, { ok: false }); }
+  }
   if (req.method === 'POST' && url.pathname === '/api/chat') {
     if (!API_KEY) return send(res, 503, { error: 'BAZE_API_KEY가 .env에 없어요' });
     try {

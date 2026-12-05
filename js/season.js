@@ -100,10 +100,19 @@
   }
   function recordText(rec) { return `${rec.W}승 ${rec.D}무 ${rec.L}패`; }
   function winRate(rec) { const n = rec.W + rec.L; return n ? (rec.W / n).toFixed(3).replace(/^0/, '') : '-'; }
+  // 리그 순위: 승률(무승부 제외) 높은 순, 같으면 승 많은 순. 경기 없는 구단은 아래로
+  function standings(teams) {
+    const rows = TEAMS.map(t => { const r = (teams && teams[t.id]) || { W: 0, D: 0, L: 0 }; const n = r.W + r.L;
+      return { id: t.id, name: t.name, W: r.W, D: r.D, L: r.L, games: r.W + r.D + r.L, pct: n ? r.W / n : null }; });
+    rows.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.W - a.W || a.L - b.L);
+    let rank = 0;
+    rows.forEach((r, i) => { if (i === 0 || r.pct !== rows[i - 1].pct || r.W !== rows[i - 1].W || r.L !== rows[i - 1].L) rank = i + 1; r.rank = rank; });
+    return rows;
+  }
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    pickOpponent, recommend, playerFrom, teamScore, newRecord, addResult, recordText, winRate };
+    pickOpponent, recommend, standings, playerFrom, teamScore, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;
 })(this);
