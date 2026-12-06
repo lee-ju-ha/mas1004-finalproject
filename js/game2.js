@@ -123,7 +123,7 @@
     const cv = blankCanvas();
     $('#start').onclick = () => {
       $('#ov').remove();
-      current = Minigames.run(type, cv, 1, score => { current = null; done(score); });
+      current = Minigames.run(type, cv, 1, score => { current = null; done(score); }, { slow: 0.75 }); // 제구 조준점 25% 느리게
     };
   }
   function practiceResult(myTeam, i, scores) {
@@ -183,6 +183,7 @@
   // ---------- 경기 직접 플레이 ----------
   function liveGameScreen(myTeam, opp, pos, scores) {
     const live = L.startLiveGame(S.playerFrom(pos, scores));
+    const board = S.newBoard(live.kind); // 경기 중 스코어 (우리:상대)
     let finished = false, lastGame = L.nextPlay(live).game;
     render(`
       <div class="topbar"><h2>${team(myTeam)} vs ${team(opp)}</h2><span class="tag" id="sum"></span></div>
@@ -198,13 +199,13 @@
     const head = () => {
       $('#sum').textContent = L.liveSummary(live);
       const sp = L.nextPlay(live);
-      $('#situ').textContent = sp ? `${sp.title} · ${sp.label}` : '경기 종료!';
+      $('#situ').textContent = sp ? (sp.title.endsWith(sp.label) ? sp.title : `${sp.title} · ${sp.label}`) : '경기 종료!';
     };
     const addLog = (spec, text) => { const li = document.createElement('li'); li.textContent = `${spec.title} · ${text}`; $('#plays').prepend(li); };
     function showMsg(text, then) {
       const nx = L.nextPlay(live);
       $('#msgText').textContent = text;
-      $('#msgSub').textContent = L.liveSummary(live) + (nx && nx.game !== lastGame ? `\n다음: ${nx.label} — ${Minigames.info(nx.game).rules[0]}` : '');
+      $('#msgSub').textContent = `스코어 ${S.liveScoreText(board, live)} · ` + L.liveSummary(live) + (nx && nx.game !== lastGame ? `\n다음: ${nx.label} — ${Minigames.info(nx.game).rules[0]}` : '');
       $('#msg').style.display = '';
       setTimeout(() => { if (!cv.isConnected || finished) return; $('#msg').style.display = 'none'; then(); }, 1200);
     }
@@ -218,11 +219,11 @@
       current = Minigames.run(spec.game, cv, spec.level, (score, results) => {
         current = null;
         showMsg(play(spec, (results && results[0]) || { pts: 0, kind: 'miss' }), step);
-      }, { rounds: 1, quick: true, board: spec.title, pro: true });
+      }, { rounds: 1, quick: true, board: spec.title, pro: true, slow: 0.75, scoreText: S.liveScoreText(board, live) });
     }
     function end() {
       if (finished) return; finished = true;
-      const game = L.finishLiveGame(live), score = S.teamScore(game);
+      const game = L.finishLiveGame(live), score = S.finishBoard(board, game);
       save.record = S.addResult(save.record, myTeam, opp, score, L.lineSummary(game)); store();
       resultScreen(myTeam, opp, pos, game, score);
       leagueApi({ team: myTeam, opponent: opp, result: score.result, us: score.usRuns, them: score.themRuns }).then(t => {

@@ -187,7 +187,9 @@
       if (p !== null) fillP(ctx, 'rgba(255,255,255,0.6)', x, 5, 2, 1);
     });
     fillP(ctx, '#000', 176, 2, 32, 11); fillP(ctx, '#2b3345', 176, 12, 32, 1);
-    text(ctx, String(Math.round(score * 10) / 10), 410, 22, 12, '#ffd23f', 'right');
+    // 숫자면 훈련 점수(소수점 첫째 자리), 글자면 그대로 (경기 스코어 "2:1")
+    const shown = typeof score === 'number' ? String(Math.round(score * 10) / 10) : String(score);
+    text(ctx, shown, typeof score === 'number' ? 410 : 384, 22, 12, '#ffd23f', typeof score === 'number' ? 'right' : 'center');
   }
 
   // ---------- 공·글러브·소품 ----------

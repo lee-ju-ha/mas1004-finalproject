@@ -83,14 +83,15 @@
         if (best) A.text(ctx, `BEST ${best}`, 452, 58, 12, '#9aa3b5', 'right');
         A.text(ctx, flash ? String(flash.kmh) : '---', 412, 90, 24, flash && flash.v >= 90 ? '#ff4d5e' : '#ffd23f', 'right');
         A.text(ctx, 'km/h', 452, 90, 12, '#9aa3b5', 'right');
-        A.scoreboard(ctx, this.board || '구속 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
+        A.scoreboard(ctx, this.board || '구속 훈련', pipsOf(results.map(r => r.ok), N), this.scoreText ?? this.score(), level);
       },
     };
   }
 
   // ---------- 2. 제구: 스트라이크존 목표 칸 ----------
-  function control(level, N = TOTAL, pro = false) {
-    const sf = (1.05 - level * 0.05) * (pro ? 1.4 : 1); // 프로 모드: 조준점이 더 빠름
+  function control(level, N = TOTAL, pro = false, opts = {}) {
+    // 프로 모드: 조준점이 더 빠름. opts.slow: 조준점 속도 배율 (게임2는 0.75로 쉽게)
+    const sf = (1.05 - level * 0.05) * (pro ? 1.4 : 1) * (opts.slow || 1);
     const zx = 186, zy = 78, zw = 108, zh = 150, cw = zw / 3, ch = zh / 3;
     const LIMIT = 5000; // 공 하나당 5초 안에 던지기
     let results = [], target = randInt(0, 8), t = 0, mark = null, left = LIMIT;
@@ -163,7 +164,7 @@
           A.text(ctx, sec.toFixed(1), 120, 96, 12, sec < 2 ? '#ff4d5e' : '#ffd23f', 'right');
           for (let k = 0; k < cells; k++) A.rect(ctx, 44 + k * 8, 102, 6, 6, k < lit ? (sec < 2 ? '#ff4d5e' : '#3ddc84') : '#3a4152');
         }
-        A.scoreboard(ctx, this.board || '제구 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
+        A.scoreboard(ctx, this.board || '제구 훈련', pipsOf(results.map(r => r.ok), N), this.scoreText ?? this.score(), level);
       },
     };
   }
@@ -250,7 +251,7 @@
         A.line(ctx, hx, hy, mx, my, '#8a5a2b', 2);
         A.line(ctx, mx, my, tx, ty, '#e3b47a', 2);
         if (res) A.label(ctx, res.label, W / 2, 74, res.kind === 'hr' ? 36 : 24, res.kind === 'hr' ? '#ffd23f' : res.kind === 'hit' ? '#fff' : '#ff8a95');
-        A.scoreboard(ctx, this.board || '타격 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
+        A.scoreboard(ctx, this.board || '타격 훈련', pipsOf(results.map(r => r.ok), N), this.scoreText ?? this.score(), level);
       },
     };
   }
@@ -328,7 +329,7 @@
           A.text(ctx, LABEL[i], x, y + 38, 12, '#1b1f2a', 'center');
         }
         if (res && now < res.until) A.label(ctx, res.label, W / 2, 306, 24, res.ok ? '#ffd23f' : '#ff8a95');
-        A.scoreboard(ctx, this.board || '땅볼 처리 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
+        A.scoreboard(ctx, this.board || '땅볼 처리 훈련', pipsOf(results.map(r => r.ok), N), this.scoreText ?? this.score(), level);
       },
     };
   }
@@ -398,7 +399,7 @@
         A.player(ctx, glove, 316, { facing, s: 0.9, pose: moving && Math.abs(step % 6.28) > 0.01 ? 'run' : 'stand', t: step });
         A.glove(ctx, glove, gloveY, 2);
         if (res && now < res.until) A.label(ctx, res.label, W / 2, 150, 24, res.ok ? '#ffd23f' : '#ff8a95');
-        A.scoreboard(ctx, this.board || `뜬공 처리 · 방해물 ${junk}`, pipsOf(results.map(r => r.ok), N), this.score(), level);
+        A.scoreboard(ctx, this.board || `뜬공 처리 · 방해물 ${junk}`, pipsOf(results.map(r => r.ok), N), this.scoreText ?? this.score(), level);
       },
     };
   }
@@ -499,7 +500,7 @@
         A.rect(ctx, 52 + 3 * 12 - 2, 40, 2, 20, '#ffffff');
         if (now < tired) A.label(ctx, '헉헉... 숨 고르는 중', W / 2, 204, 24, '#ff8a95');
         if (res && now < res.until) A.label(ctx, res.label, W / 2, 170, 24, res.ok ? '#ffd23f' : '#ff8a95');
-        A.scoreboard(ctx, this.board || '체력 단련', pipsOf(results.map(r => r.ok), N), this.score(), level);
+        A.scoreboard(ctx, this.board || '체력 단련', pipsOf(results.map(r => r.ok), N), this.scoreText ?? this.score(), level);
       },
     };
   }
@@ -565,7 +566,7 @@
         if (bx !== null) A.ball(ctx, bx, by, 7 + Math.max(0, (by - 118) / 40), now / 40);
         if (b && now >= b.bounceT && now < b.bounceT + 200) A.label(ctx, '바운드!', W / 2 + b.fake, 196, 12, '#fff');
         if (res && now < res.until) A.label(ctx, res.label, W / 2, 150, 24, res.ok ? '#ffd23f' : '#ff8a95');
-        A.scoreboard(ctx, this.board || '블로킹 훈련', pipsOf(results.map(r => r.ok), N), this.score(), level);
+        A.scoreboard(ctx, this.board || '블로킹 훈련', pipsOf(results.map(r => r.ok), N), this.scoreText ?? this.score(), level);
       },
     };
   }
@@ -581,10 +582,12 @@
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     const scene = document.createElement('canvas'); scene.width = A.PW; scene.height = A.PH;
     const sctx = scene.getContext('2d');
-    const g = GAMES[type](level, opts.rounds || TOTAL, !!opts.pro);
+    const g = GAMES[type](level, opts.rounds || TOTAL, !!opts.pro, opts);
     g.board = opts.board || null;
     const fx = A.createFx();
     g.fx = fx;
+    if (opts.scoreText != null) g.scoreText = opts.scoreText; // 경기 중: 점수판에 미니게임 점수 대신 경기 스코어(예: 2:1)
+    if (opts.pro) { const pop = fx.pop; fx.pop = (t, ...a) => (/^[+-]\d/.test(String(t)) ? null : pop(t, ...a)); } // 경기 중엔 +10 같은 점수 표시 안 함
     let raf = null, last = performance.now(), ended = false;
     function toLocal(ev) {
       const r = canvas.getBoundingClientRect();

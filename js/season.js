@@ -59,33 +59,60 @@
   const TEAM_BAT_P = [[0.60, 0], [0.21, 1], [0.12, 2], [0.05, 3], [0.02, 4]];  // 투수 경기 동료 타선 (약 0.7점)
   const BULLPEN = [[0.74, 0], [0.17, 1], [0.07, 2], [0.02, 3]];               // 투수 경기 상대 (우리 불펜 상대, 약 0.4점)
 
-  // 직접 한 경기(finishLiveGame 결과)로 팀 스코어를 만든다.
+  // 팀 스코어 점수판. 경기 시작 때 동료·상대 득점을 이닝별로 미리 정해 두고,
+  // 내 플레이(이벤트)가 나올 때마다 더한다 → 경기 중에도 스코어를 보여 줄 수 있고, 끝난 뒤 결과와 같다.
   // 투수: 내가 던진 이닝은 내 실점 그대로, 나머지는 불펜. 야수: 내 안타·타점·볼넷과 실책·호수비가 점수에 반영
-  function teamScore(game, rng = Math.random) {
-    const us = Array(INNINGS).fill(0), them = Array(INNINGS).fill(0);
-    if (game.kind === 'pitcher') {
-      const mine = game.line.innings;
-      for (const e of game.events) if (e.type === 'END_INNING' && e.inning <= INNINGS) them[e.inning - 1] = e.runs;
-      for (let i = mine; i < INNINGS; i++) them[i] = runs(rng, BULLPEN);
-      for (let i = 0; i < INNINGS; i++) us[i] = runs(rng, TEAM_BAT_P);
-    } else {
-      for (let i = 0; i < INNINGS; i++) { us[i] = runs(rng, TEAM_BAT); them[i] = runs(rng, OPP_BAT); }
-      for (const e of game.events) {
-        const i = Math.min(INNINGS, e.inning) - 1;
-        if (e.type === 'HR') us[i] += e.rbi;                                        // 홈런 타점에 나도 포함
-        else if (e.type === 'HIT' || e.type === 'DOUBLE') us[i] += e.rbi + (rng() < (e.type === 'DOUBLE' ? 0.5 : 0.35) ? 1 : 0);
-        else if (e.type === 'BB') us[i] += rng() < 0.25 ? 1 : 0;
-        else if (e.type === 'ERROR') them[i] += rng() < 0.7 ? 1 : 0;
-        else if (e.type === 'NICE_PLAY' && them[i] > 0) them[i] -= 1;
-      }
+  function newBoard(kind, rng = Math.random) {
+    const P = kind === 'pitcher', n = INNINGS;
+    return { kind, applied: 0, adjUs: Array(n).fill(0), adjThem: Array(n).fill(0), myRuns: [],
+      usBase: Array.from({ length: n }, () => runs(rng, P ? TEAM_BAT_P : TEAM_BAT)),
+      themBase: Array.from({ length: n }, () => runs(rng, P ? BULLPEN : OPP_BAT)) };
+  }
+  // 새로 생긴 이벤트만 반영 (여러 번 불러도 같은 이벤트는 한 번만)
+  function syncBoard(board, events, rng = Math.random) {
+    for (; board.applied < events.length; board.applied++) {
+      const e = events[board.applied], i = Math.min(INNINGS, e.inning) - 1;
+      if (board.kind === 'pitcher') { if (e.type === 'END_INNING' && e.inning <= INNINGS) board.myRuns[i] = e.runs; continue; }
+      if (e.type === 'HR') board.adjUs[i] += e.rbi;                                   // 홈런 타점에 나도 포함
+      else if (e.type === 'HIT' || e.type === 'DOUBLE') board.adjUs[i] += e.rbi + (rng() < (e.type === 'DOUBLE' ? 0.5 : 0.35) ? 1 : 0);
+      else if (e.type === 'BB') board.adjUs[i] += rng() < 0.25 ? 1 : 0;
+      else if (e.type === 'ERROR') board.adjThem[i] += rng() < 0.7 ? 1 : 0;
+      else if (e.type === 'NICE_PLAY') board.adjThem[i] -= 1;                       // 실점 하나를 막음 (0점 아래로는 안 감)
     }
-    // 연장
-    const sum = a => a.reduce((x, y) => x + y, 0);
-    const P = game.kind === 'pitcher';
-    while (sum(us) === sum(them) && us.length < MAX_INNINGS) { them.push(runs(rng, P ? BULLPEN : OPP_BAT)); us.push(runs(rng, P ? TEAM_BAT_P : TEAM_BAT)); }
-    const u = sum(us), t = sum(them);
+    return board;
+  }
+  // 이닝별 득점: 앞의 done개 이닝은 동료·상대 득점까지, 나머지는 내 플레이로 난 점수만
+  function lines(board, done) {
+    const us = board.usBase.map((b, i) => Math.max(0, (i < done ? b : 0) + board.adjUs[i]));
+    const them = board.themBase.map((b, i) => board.kind === 'pitcher'
+      ? (board.myRuns[i] !== undefined ? board.myRuns[i] : i < done ? b : 0)
+      : Math.max(0, (i < done ? b : 0) + board.adjThem[i]));
+    return { us, them };
+  }
+  const total = a => a.reduce((x, y) => x + y, 0);
+  // 경기 중 스코어 "우리:상대" (live는 logic.js startLiveGame 상태)
+  function liveScore(board, live) {
+    syncBoard(board, live.events);
+    if (live.kind === 'pitcher') {
+      const { us, them } = lines(board, live.inning - 1);
+      return { us: total(us.slice(0, live.inning - 1)), them: total(them) + live.innRuns };
+    }
+    const t = live.timeline[live.step], inn = t ? t.inning : INNINGS + 1;
+    const { us, them } = lines(board, inn - 1);
+    return { us: total(us), them: total(them) };
+  }
+  function liveScoreText(board, live) { const s = liveScore(board, live); return `${s.us}:${s.them}`; }
+  // 경기 끝: 남은 이닝까지 채우고, 9회 동점이면 12회까지 연장
+  function finishBoard(board, game, rng = Math.random) {
+    syncBoard(board, game.events, rng);
+    const { us, them } = lines(board, INNINGS);
+    const P = board.kind === 'pitcher';
+    while (total(us) === total(them) && us.length < MAX_INNINGS) { them.push(runs(rng, P ? BULLPEN : OPP_BAT)); us.push(runs(rng, P ? TEAM_BAT_P : TEAM_BAT)); }
+    const u = total(us), t = total(them);
     return { us, them, usRuns: u, themRuns: t, result: u > t ? 'W' : u < t ? 'L' : 'D', extra: us.length > INNINGS };
   }
+  // 끝난 경기 하나로 바로 계산 (테스트·자동 진행용)
+  function teamScore(game, rng = Math.random) { return finishBoard(syncBoard(newBoard(game.kind, rng), game.events, rng), game, rng); }
 
   // 전적: { total: {W,D,L}, teams: { kia: {W,D,L} }, games: [최근 경기] }
   function newRecord() { return { total: { W: 0, D: 0, L: 0 }, teams: {}, games: [] }; }
@@ -112,7 +139,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    pickOpponent, recommend, standings, playerFrom, teamScore, newRecord, addResult, recordText, winRate };
+    pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;
 })(this);

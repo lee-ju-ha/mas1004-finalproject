@@ -110,3 +110,22 @@ test('리그 저장소: 환경 변수 앞부분(STORAGE 등)이 달라도 찾는
   assert.ok(LG.upstash());
   process.env = keep;
 });
+
+test('경기 중 스코어: 계속 갱신되고, 끝나면 결과 화면 스코어와 같다', () => {
+  const rng = seeded(11);
+  for (const pos of ['pitcher', 'catcher']) for (let g = 0; g < 100; g++) {
+    const live = L.startLiveGame(S.playerFrom(pos, { velo: 30, control: 30, batting: 30, blocking: 30 }), rng);
+    const board = S.newBoard(live.kind, rng);
+    let last = { us: 0, them: 0 };
+    while (!live.done) {
+      const sp = L.nextPlay(live); L.applyPlay(live, sp.auto ? null : L.autoResult(sp, rng), rng);
+      const now = S.liveScore(board, live);
+      assert.ok(now.us >= last.us, 'us never goes down');
+      assert.match(S.liveScoreText(board, live), /^\d+:\d+$/);
+      last = now;
+    }
+    const fin = S.finishBoard(board, L.finishLiveGame(live), rng);
+    if (!fin.extra && pos === 'catcher') assert.deepStrictEqual([fin.usRuns, fin.themRuns], [last.us, last.them]);
+    if (pos === 'pitcher') assert.ok(fin.themRuns >= last.them);
+  }
+});
