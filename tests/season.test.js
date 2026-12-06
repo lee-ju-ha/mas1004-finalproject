@@ -129,3 +129,9 @@ test('경기 중 스코어: 계속 갱신되고, 끝나면 결과 화면 스코�
     if (pos === 'pitcher') assert.ok(fin.themRuns >= last.them);
   }
 });
+
+test('구단마다 선수 색이 정해져 있다', () => {
+  for (const t of S.TEAMS) { const c = S.TEAM_COLORS[t.id]; assert.ok(Array.isArray(c) && c.length === 2 && c.every(x => /^#[0-9a-f]{6}$/.test(x)), t.id); }
+  assert.deepStrictEqual(S.TEAM_COLORS.kia, S.TEAM_COLORS.ssg);
+  assert.notDeepStrictEqual(S.TEAM_COLORS.kt, S.TEAM_COLORS.kia);
+});

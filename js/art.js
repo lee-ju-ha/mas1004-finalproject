@@ -3,7 +3,10 @@
 // 함수들은 게임 좌표(480×320)를 받아서 도트 칸에 맞춰 그린다. 글자는 도트 글꼴(Galmuri)로 마지막에 덧그린다.
 (function (root) {
   const W = 480, H = 320, PW = 240, PH = 160;
-  const RED = '#c8102e', RED_D = '#8e0b20', SKIN = '#f2c79b', SKIN_D = '#d9a676', INK = '#1b1f2a';
+  const RED = '#c8102e', RED_D = '#8e0b20';
+  let TEAM = RED, TEAM_D = RED_D; // 우리 선수 헬멧·모자·유니폼 포인트 색 (게임2는 구단 색으로 바꿈)
+  function setTeamColor(main, dark) { TEAM = main || RED; TEAM_D = dark || RED_D; }
+  const SKIN = '#f2c79b', SKIN_D = '#d9a676', INK = '#1b1f2a';
   const FONT = 'Galmuri11, "Noto Sans KR", sans-serif';
   const q = v => Math.round(v / 2);
 
@@ -243,7 +246,7 @@
     o = o || {};
     const f = o.facing || 1, s = o.s || 1, t = o.t || 0, pose = o.pose || 'stand', mini = s < 0.65;
     const X = q(x), Y = q(y), sc = mini ? Math.max(0.45, s) : s;
-    const cap = o.dark ? '#2a2d36' : RED, capD = o.dark ? '#121419' : RED_D;
+    const cap = o.dark ? '#2a2d36' : TEAM, capD = o.dark ? '#121419' : TEAM_D;
     const shirt = o.dark ? '#454b58' : '#f7f8fb', shirtD = o.dark ? '#353a45' : '#dfe3ea';
     const pants = o.dark ? '#3d424e' : '#e9ecf2', pantsD = o.dark ? '#2e323c' : '#cdd3dd';
     const legW = mini ? 1 : s >= 1.2 ? 4 : 3, armW = mini ? 1 : 2, OL = !mini;
@@ -328,7 +331,7 @@
   const CATCHER_PAL = { R: RED, r: RED_D, G: '#5b6273', S: SKIN, N: '#24304a', n: '#3a4a6b', L: '#cfd5df', K: INK };
   function catcher(ctx, x, y, dive, k, scale) {
     dive = dive || 0; k = k || 0; const sc = scale || 2;
-    const cv = sprite(CATCHER, CATCHER_PAL);
+    const cv = sprite(CATCHER, { ...CATCHER_PAL, R: TEAM, r: TEAM_D });
     const shift = Math.round(dive * k * 8), shear = dive * k * 0.6;
     stamp(ctx, cv, q(x) + shift * sc - Math.round(shear * cv.height * 0.5) * sc, q(y), { shear, scale: sc });
     const gx = x + dive * k * 40 * sc, gy = dive ? y - 16 * sc + k * 4 * sc : y - 18 * sc + k * 8 * sc;
@@ -373,7 +376,7 @@
   if (root.document && document.fonts && document.fonts.load) document.fonts.load(`700 12px Galmuri11`).catch(() => {});
 
   root.GameArt = {
-    W, H, PW, PH, RED, INK, q, begin, flush, text, label, rect, frame, line, ellipse, ring, poly,
+    W, H, PW, PH, RED, INK, setTeamColor, q, begin, flush, text, label, rect, frame, line, ellipse, ring, poly,
     sprite, stamp, sky, clouds, stands, grass, dirt, shadow, scoreboard, ball, trail, glove, bird, can, poop,
     player, catcher, createFx, seeded, fillP, lineP,
   };

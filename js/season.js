@@ -19,6 +19,11 @@
     { id: 'kiwoom', name: '서울 영웅즈', city: '서울' },
   ];
   const teamById = id => TEAMS.find(t => t.id === id);
+  // 경기·연습 중 우리 선수 헬멧·유니폼 색 [밝은 색, 그림자 색] (사용자가 정함, 2026-12-06)
+  const C = { red: ['#c8102e', '#8e0b20'], blue: ['#1f5fbf', '#143f80'], orange: ['#f07a1a', '#b3550c'], mint: ['#2bbfa4', '#1b8573'],
+    navy: ['#24356b', '#141f42'], burgundy: ['#7d1f35', '#521222'], black: ['#2a2d36', '#121419'] };
+  const TEAM_COLORS = { kia: C.red, lg: C.red, ssg: C.red, samsung: C.blue, hanwha: C.orange, nc: C.mint,
+    doosan: C.navy, lotte: C.navy, kiwoom: C.burgundy, kt: C.black };
 
   const PRACTICE_ORDER = L.TRYOUT_ORDER.filter(s => s !== 'stamina'); // 구속→제구→블로킹→땅볼→뜬공→타격
   const STAMINA_LEVEL = 5;   // 체력은 연습하지 않으니 보통(5)으로 고정
@@ -139,7 +144,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
+    TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;
 })(this);

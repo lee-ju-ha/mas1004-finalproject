@@ -18,6 +18,7 @@
   function render(html) { stopGame(); app.innerHTML = html; window.scrollTo(0, 0); }
   const $ = sel => app.querySelector(sel);
   const team = id => S.teamById(id).name;
+  const teamColor = id => GameArt.setTeamColor(...S.TEAM_COLORS[id]); // 우리 선수 헬멧·유니폼을 구단 색으로
 
   // ---------- 미니게임 공통 ----------
   function rulesHtml(rules, extra) {
@@ -114,6 +115,7 @@
 
   // ---------- 연습 (체력 단련 빼고 6종) ----------
   function practiceScreen(myTeam, i, scores) {
+    teamColor(myTeam);
     if (i >= S.PRACTICE_ORDER.length) return positionScreen(myTeam, scores);
     const stat = S.PRACTICE_ORDER[i], type = STATS[stat].game, meta = Minigames.info(type);
     const done = score => practiceResult(myTeam, i, { ...scores, [stat]: score });
@@ -182,6 +184,7 @@
 
   // ---------- 경기 직접 플레이 ----------
   function liveGameScreen(myTeam, opp, pos, scores) {
+    teamColor(myTeam);
     const live = L.startLiveGame(S.playerFrom(pos, scores));
     const board = S.newBoard(live.kind); // 경기 중 스코어 (우리:상대)
     let finished = false, lastGame = L.nextPlay(live).game;
