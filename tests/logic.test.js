@@ -230,11 +230,26 @@ test('직접 하는 개막전: 미니게임 결과가 그대로 반영된다', (
   assert.strictEqual(L.nextPlay(live).game, 'blocking');
   L.applyPlay(live, { pts: 0 });
   assert.strictEqual(live.line.errors, 1);
-  // 투수: 볼(0점)은 볼넷
+  // 투수: 볼(0점)은 보통 볼넷
   const p = L.startLiveGame(L.newPlayer('b', 'pitcher'), seeded(2));
   assert.strictEqual(L.nextPlay(p).game, 'control');
-  L.applyPlay(p, { pts: 0 });
+  L.applyPlay(p, { pts: 0 }, () => 0.9);
   assert.strictEqual(p.line.bbs, 1);
+});
+
+test('경험치 효과: 제구가 높으면 볼도 범타, 구속이 높으면 아깝게 놓친 공도 덜 맞는다', () => {
+  const rng = seeded(5);
+  const run = (lv, pts) => {
+    let outs = 0;
+    for (let i = 0; i < 2000; i++) {
+      const st = L.newPlayer('p', 'pitcher'); st.levels = { velo: lv, control: lv, stamina: 5 };
+      const p = L.startLiveGame(st, rng); L.applyPlay(p, { pts }, rng); if (p.outs === 1) outs++;
+    }
+    return outs;
+  };
+  assert.ok(run(1, 0) < 200 && run(10, 0) > 700, 'ball → out');
+  assert.ok(run(10, 2.5) > run(1, 2.5) + 300, 'near miss');
+  assert.match(L.campGuide('pitcher')[0].items.join(' '), new RegExp(`\\+${L.RULES.GAME_FATIGUE}`));
 });
 
 test('직접 하는 개막전: 레벨이 높을수록 자동 진행 성적이 좋다', () => {

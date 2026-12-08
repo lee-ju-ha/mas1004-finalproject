@@ -15,7 +15,8 @@ function playerLine(state) {
   const pos = POSITIONS[state.position];
   const levels = pos.stats.map(s => `${STATS[s].name} ${state.xp[s]}/${L.RULES.MAX_XP}`).join(', ');
   const counts = pos.stats.map(s => `${STATS[s].training} ${state.counts[s] || 0}회`).join(', ');
-  return `선수 이름: ${clean(state.name, 10)} / 포지션: ${pos.name}\n최종 경험치(50점 만점): ${levels}\n${L.RULES.WEEKS}주 훈련 횟수: ${counts}`;
+  const season = state.mode === 'season';
+  return `선수 이름: ${clean(state.name, 10)} / 포지션: ${pos.name}\n${season ? '현재' : '최종'} 경험치(50점 만점): ${levels}\n${season ? '지금까지' : `${L.RULES.WEEKS}주`} 훈련 횟수: ${counts}`;
 }
 
 function eventText(game, name) {
@@ -42,7 +43,7 @@ function buildPrompt(kind, payload) {
     return {
       maxTokens: 1500,
       system: `${SYSTEM_BASE} 너는 생동감 있는 라디오 야구 캐스터다.`,
-      user: `${playerLine(state)}\n\n오늘은 개막전이다. 아래 사건 목록 순서대로 문자중계를 써라.\n규칙:\n- 첫 줄은 경기 시작 멘트(스프링캠프에서 갈고닦은 점을 짧게 언급).\n- 그다음 사건 하나당 정확히 한 줄, 각 줄은 "N회"로 시작.\n- 사건 목록에 없는 안타, 홈런, 점수는 절대 추가하지 마라.\n- 마지막 줄은 "[경기 종료]"로 시작해 오늘 성적(${L.lineSummary(payload.game)})과 평가(${game.rating.label})를 담아라.\n- 한 줄은 60자 이내.\n\n사건 목록:\n${eventText(game, name)}`,
+      user: `${playerLine(state)}\n\n${payload.match ? `오늘은 시즌 ${payload.match.no}번째 경기, ${clean(payload.match.myTeam)} 대 ${clean(payload.match.opp)}. 최종 스코어 ${payload.match.us}:${payload.match.them} (${payload.match.resultLabel}).` : '오늘은 개막전이다.'} 아래 사건 목록 순서대로 문자중계를 써라.\n규칙:\n- 첫 줄은 경기 시작 멘트(${payload.match ? '두 팀 이름과 이 선수를 소개' : '스프링캠프에서 갈고닦은 점을 짧게 언급'}).\n- 그다음 사건 하나당 정확히 한 줄, 각 줄은 "N회"로 시작.\n- 사건 목록에 없는 안타, 홈런, 점수는 절대 추가하지 마라.\n- 마지막 줄은 "[경기 종료]"로 시작해 ${payload.match ? `최종 스코어 ${payload.match.us}:${payload.match.them}, ` : ''}오늘 성적(${L.lineSummary(payload.game)})과 평가(${payload.match ? game.rating.label.replace('개막전 ', '').replace('데뷔', '경기') : game.rating.label})를 담아라.\n- 한 줄은 60자 이내.\n\n사건 목록:\n${eventText(game, name)}`,
     };
   }
 
@@ -53,7 +54,7 @@ function buildPrompt(kind, payload) {
     return {
       maxTokens: 600,
       system: `${SYSTEM_BASE} 너는 친근한 야구 스카우트다.`,
-      user: `${playerLine(state)}\n훈련 비율: ${STATS[stats[0]].name} ${vec[0]}%, ${STATS[stats[1]].name} ${vec[1]}%, 체력 ${vec[2]}%\n개막전 성적: ${payload.state.openingGame ? L.lineSummary(payload.state.openingGame) : '없음'}\n\n이 선수와 가장 닮은 실제 KBO 선수로 ${clean(p.name)}(${clean(p.type)})가 뽑혔다. 그 선수의 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n왜 닮았는지 3문장, 전체 200자 이내로 설명해라. 플레이어의 훈련 비율을 근거로 들고, 위에 적힌 정보 외에 실제 선수에 대한 새로운 사실은 쓰지 마라. 마지막 문장은 격려로 끝내라.`,
+      user: `${playerLine(state)}\n훈련 비율: ${STATS[stats[0]].name} ${vec[0]}%, ${STATS[stats[1]].name} ${vec[1]}%, 체력 ${vec[2]}%\n${state.mode === 'season' ? `시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)` : `개막전 성적: ${payload.state.openingGame ? L.lineSummary(payload.state.openingGame) : '없음'}`}\n\n이 선수와 가장 닮은 실제 KBO 선수로 ${clean(p.name)}(${clean(p.type)})가 뽑혔다. 그 선수의 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n왜 닮았는지 3문장, 전체 200자 이내로 설명해라. 플레이어의 훈련 비율을 근거로 들고, 위에 적힌 정보 외에 실제 선수에 대한 새로운 사실은 쓰지 마라. 마지막 문장은 격려로 끝내라.`,
     };
   }
 
@@ -70,6 +71,15 @@ function buildPrompt(kind, payload) {
       maxTokens: 500,
       system: `${SYSTEM_BASE} 너는 스프링캠프의 노련한 코치다. 반말로 짧고 따뜻하게 말한다.`,
       user: `${playerLine(state)}\n\n${r.week}주차 훈련 결과 (총 ${L.RULES.WEEKS}주 중):\n${detail}\n주간 평균 점수 ${r.avgScore}/50, 휴식 전 피로도 ${state.fatigue}%\n\n이번 주를 돌아보는 코치 한마디를 2~3문장으로 해라. 잘한 점 하나, 다음 주에 신경 쓸 점 하나를 구체적으로 말해라.${r.week >= L.RULES.WEEKS ? ' 이번이 마지막 주이니 개막전을 앞둔 응원으로 끝내라.' : ''}`,
+    };
+  }
+  if (kind === 'season') {
+    const r = payload.report, stats = POSITIONS[state.position].stats;
+    const detail = stats.map(s => `${STATS[s].training}: ${r.counts[s] || 0}회 (경험치 +${r.gains[s] || 0}, 현재 ${r.xp[s]}/${L.RULES.MAX_XP})`).join('\n');
+    return {
+      maxTokens: 500,
+      system: `${SYSTEM_BASE} 너는 프로야구 팀의 노련한 코치다. 반말로 짧고 따뜻하게 말한다.`,
+      user: `${playerLine(state)}\n\n시즌 리포트 ${r.no}: ${r.fromGame}~${r.toGame}번째 경기 ${r.rec.W}승 ${r.rec.D}무 ${r.rec.L}패 (득점 ${r.runsFor}, 실점 ${r.runsAgainst}). 시즌 전체 ${r.total.W}승 ${r.total.D}무 ${r.total.L}패.\n이 선수의 경기별 성적:\n${r.lines.map((x, i) => `${r.fromGame + i}번째: ${clean(x, 80)}`).join('\n')}\n같은 기간 훈련 ${r.trainings}회, 평균 점수 ${r.avgScore}/50:\n${detail}\n지금 피로도 ${state.fatigue}%\n\n이 10경기를 돌아보는 코치 한마디를 3문장 이내로 해라. 잘한 점 하나, 다음 10경기에 신경 쓸 점 하나(훈련이나 휴식)를 구체적으로 말해라.`,
     };
   }
   throw new Error('unknown kind');

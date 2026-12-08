@@ -179,7 +179,8 @@
     // 구종: 직구(빠르게 다가옴) / 체인지업(처음엔 빠르다가 늦게 들어옴) / 커브(천천히 오다 확 떨어짐)
     const PITCHES = [{ name: '직구', p: 2 }, { name: '체인지업', p: 1.35 }, { name: '커브', p: 2.8 }];
     function newPitch(now) {
-      const d = pro ? rand(420, 800) : rand(550, 1000), kind = PITCHES[Math.random() < 0.5 ? 0 : randInt(1, 2)];
+      // 경기(pro)에선 타격 경험치가 높을수록 공이 느림 (최대 1.45배)
+      const d = pro ? rand(420, 800) * (1 + (level - 1) * 0.05) : rand(550, 1000), kind = PITCHES[Math.random() < 0.5 ? 0 : randInt(1, 2)];
       pitch = { r: now + rand(500, 1100), d, swung: false, kind }; pitch.ideal = pitch.r + d;
     }
     return {

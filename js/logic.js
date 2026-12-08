@@ -12,7 +12,9 @@
     TRAIN_FATIGUE: 15,       // 일반 훈련 피로
     STAMINA_TRAIN_FATIGUE: 5,// 체력 단련 피로
     NIGHT_RECOVERY: 5,       // 매일 밤 회복
-    REST_RECOVERY: 50,       // 휴식일 회복
+    REST_RECOVERY: 50,       // 휴식 회복
+    GAME_FATIGUE: 20,        // 경기 한 번 피로 (시즌 모드)
+    TIRED_AT: 70,            // 이 피로 이상이면 경기 능력 한 단계 하락
   };
   const TOTAL_DAYS = RULES.WEEKS * RULES.DAYS_PER_WEEK;
   const DAY_NAMES = ['월', '화', '수', '목', '금', '토', '일'];
@@ -55,9 +57,10 @@
   // 경험치(0~50) → 숨은 레벨(1~10). 경험치가 오르면 바로 반영된다
   function levelFromXp(xp) { return clamp(1 + Math.floor(xp * (RULES.MAX_LEVEL - 1) / RULES.MAX_XP), 1, RULES.MAX_LEVEL); }
 
-  function applyTraining(state, stat, score) {
+  // opts.free: 시즌 모드(휴식일·기간 제한 없음)
+  function applyTraining(state, stat, score, opts = {}) {
     if (!(stat in state.levels)) throw new Error('stat not for this position: ' + stat);
-    if (isRestDay(state.day) || isCampOver(state)) throw new Error('no training today');
+    if (!opts.free && (isRestDay(state.day) || isCampOver(state))) throw new Error('no training today');
     score = round1(clamp(score, 0, RULES.MAX_SCORE));
     const base = baseXp(score);
     const fMult = fatigueMult(state.fatigue);
@@ -267,11 +270,13 @@
       let ev;
       // 프로 타자 상대: 완벽한 공도 맞을 수 있다
       if (pts >= 10) ev = rng() < 0.12 + tiredHit ? 'HIT' : rng() < 0.3 + velo * 0.04 ? 'K' : 'OUT';
-      else if (pts >= 5) ev = rng() < Math.max(0.2, 0.45 - velo * 0.015) + tiredHit ? 'HIT' : rng() < 0.1 + velo * 0.02 ? 'K' : 'OUT';
-      else if (pts > 0) ev = rng() < Math.max(0.35, 0.65 - velo * 0.015) + tiredHit ? 'HIT' : 'OUT';
-      else ev = 'BB';
+      // 경험치가 높을수록 목표 칸을 놓쳐도 범타가 잘 나온다 (구속: 덜 맞음, 제구: 볼이어도 타자가 건드림)
+      else if (pts >= 5) ev = rng() < Math.max(0.12, 0.45 - velo * 0.03) + tiredHit ? 'HIT' : rng() < 0.1 + velo * 0.02 ? 'K' : 'OUT';
+      else if (pts > 0) ev = rng() < Math.max(0.18, 0.65 - velo * 0.045) + tiredHit ? 'HIT' : 'OUT';
+      else ev = rng() < control * 0.045 ? 'CHASE' : 'BB';
+      if (ev === 'CHASE') { ev = 'OUT'; live.chase = true; }
       let text;
-      if (ev === 'K' || ev === 'OUT') { live.outs++; if (ev === 'K') { l.ks++; text = '삼진!'; } else text = '범타 처리, 아웃!'; }
+      if (ev === 'K' || ev === 'OUT') { live.outs++; if (ev === 'K') { l.ks++; text = '삼진!'; } else if (live.chase) { live.chase = false; text = '볼이었지만 타자가 건드렸다! 범타 아웃'; } else text = '범타 처리, 아웃!'; }
       else if (ev === 'BB') { l.bbs++; live.innRuns += walk(live.bases); text = '볼넷...'; }
       else if (rng() < 0.18 - control * 0.008) {
         l.hits++; l.hrs++; const r = 1 + live.bases.reduce((a, b) => a + b, 0); live.bases = [0, 0, 0]; live.innRuns += r;
@@ -348,12 +353,13 @@
   }
 
   // AI가 없을 때 쓰는 기본 문자중계
-  function fallbackCommentary(state, game) {
+  // opts.intro / opts.outro: 시즌 경기용 첫 줄·끝 줄 (없으면 개막전 문장)
+  function fallbackCommentary(state, game, opts = {}) {
     const n = state.name;
     const statName = s => STATS[s].name;
     // 받침이 있으면 '이', 없으면 '가' (예: 블로킹이, 구속이, 타격이)
     const iga = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? '이' : '가'; };
-    const lines = [`[개막전] 오늘 선발 ${POSITIONS[state.position].name} ${n}! 스프링캠프의 성과를 보여줄 시간입니다.`];
+    const lines = [opts.intro || `[개막전] 오늘 선발 ${POSITIONS[state.position].name} ${n}! 스프링캠프의 성과를 보여줄 시간입니다.`];
     for (const e of game.events) {
       const inn = `${e.inning}회`;
       switch (e.type) {
@@ -369,7 +375,7 @@
         case 'END_INNING': if (e.runs === 0) lines.push(`${inn} 무실점으로 이닝 종료!`); else lines.push(`${inn} 이번 이닝 ${e.runs}실점.`); break;
       }
     }
-    lines.push(`[경기 종료] ${n}의 개막전 결과: ${game.rating.label}!`);
+    lines.push(opts.outro || `[경기 종료] ${n}의 개막전 결과: ${game.rating.label}!`);
     return lines;
   }
 
@@ -404,7 +410,7 @@
     const stats = POSITIONS[state.position].stats;
     const top = stats.slice().sort((a, b) => state.counts[b] - state.counts[a])[0];
     const pct = Math.round((state.counts[top] / Math.max(1, state.history.length)) * 100);
-    return `${state.name} 선수는 캠프 훈련의 ${pct}%를 ${STATS[top].training}에 쏟았어요. ` +
+    return `${state.name} 선수는 훈련의 ${pct}%를 ${STATS[top].training}에 쏟았어요. ` +
       `${match.player.style} ${match.player.name} 선수(${match.player.type})와 성향이 가장 닮았습니다.`;
   }
 
@@ -447,26 +453,27 @@
     const fatigue = [
       `훈련하면 피로가 쌓여요: 일반 훈련 +${R.TRAIN_FATIGUE}, 체력 단련은 +${R.STAMINA_TRAIN_FATIGUE}.`,
       `체력 경험치가 높을수록 다른 훈련의 피로도 덜 쌓여요 (최소 +8).`,
-      `매일 밤 ${R.NIGHT_RECOVERY}, 일요일 휴식일엔 ${R.REST_RECOVERY} 회복돼요.`,
+      `경기를 하면 +${R.GAME_FATIGUE}. 훈련할 때마다 ${R.NIGHT_RECOVERY}, "휴식하기"를 누르면 ${R.REST_RECOVERY} 회복돼요.`,
       `피로 40% 이상이면 경험치 ×0.8, 70% 이상이면 ×0.5로 줄어요.`,
+      `피로 70% 이상으로 경기에 나가면 모든 능력이 한 단계 떨어져요. 경기 전엔 쉬어 두세요!`,
     ];
     const xp = [
       `미니게임 점수 ÷ 5 = 경험치 (50점이면 +10). 능력치마다 ${R.MAX_XP}점이 만점이에요.`,
-      `같은 훈련을 3일 연속 하면 그날부터 경험치 ×0.8. 골고루 하는 게 유리해요.`,
+      `같은 훈련을 3번 연속 하면 그때부터 경험치 ×0.8. 골고루 하는 게 유리해요.`,
     ];
     const opening = position === 'pitcher' ? [
-      '🔥 구속: 삼진을 더 많이 잡고, 안타를 덜 맞아요.',
-      '🎯 제구: 개막전 제구 미니게임이 쉬워지고, 홈런을 덜 맞아요.',
+      '🔥 구속: 삼진을 더 많이 잡고, 목표 칸을 조금 놓쳐도 안타를 덜 맞아요.',
+      '🎯 제구: 제구 미니게임이 쉬워지고, 볼을 던져도 타자가 건드려 범타가 나오기도 해요. 홈런도 덜 맞아요.',
       '🏃 체력: 더 많은 이닝을 던질 수 있어요.',
     ] : [
-      '🏏 타격: 개막전 타격 미니게임의 판정 구간이 넓어져요.',
+      '🏏 타격: 경기에서 공이 느려지고 판정 구간이 넓어져요.',
       `${STATS[POSITIONS[position].stats[1]].icon} ${STATS[POSITIONS[position].stats[1]].name}: 수비가 쉬워지고, 호수비는 늘고 실책은 줄어요.`,
       '🏃 체력: 경기 후반(4번째 타석부터) 지치지 않아요.',
     ];
     return [
       { title: '😮‍💨 피로도와 체력', items: fatigue },
       { title: '⭐ 경험치', items: xp },
-      { title: '⚾ 개막전 효과', items: opening },
+      { title: '⚾ 경기 효과', items: opening },
     ];
   }
 

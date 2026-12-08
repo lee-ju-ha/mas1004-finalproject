@@ -135,3 +135,36 @@ test('구단마다 선수 색이 정해져 있다', () => {
   assert.deepStrictEqual(S.TEAM_COLORS.kia, S.TEAM_COLORS.ssg);
   assert.notDeepStrictEqual(S.TEAM_COLORS.kt, S.TEAM_COLORS.kia);
 });
+
+test('게임1 시즌 모드: 훈련·휴식·경기·10경기 리포트', () => {
+  const rng = seeded(21);
+  let st = S.newCareer('주하', 'kia', 'infielder', null);
+  assert.notStrictEqual(st.nextOpp, 'kia');
+  for (let d = 0; d < 9; d++) st = S.train(st, ['batting', 'grounder', 'stamina'][d % 3], 35).state; // 휴식일 없이 계속 훈련
+  assert.ok(st.xp.batting > 0 && st.fatigue > 0);
+  const f = st.fatigue; st = S.rest(st); assert.strictEqual(st.fatigue, Math.max(0, f - L.RULES.REST_RECOVERY));
+  st.fatigue = L.RULES.TIRED_AT; st.levels.batting = 4;
+  assert.deepStrictEqual([S.matchSetup(st).tired, S.matchSetup(st).levels.batting], [true, 3]);
+  st.fatigue = 0;
+  for (let g = 0; g < 10; g++) {
+    assert.strictEqual(S.reportDue(st), false);
+    const live = L.startLiveGame(S.matchSetup(st), rng);
+    while (!live.done) { const sp = L.nextPlay(live); L.applyPlay(live, sp.auto ? null : L.autoResult(sp, rng), rng); }
+    const game = L.finishLiveGame(live), board = S.newBoard(live.kind, rng);
+    st = S.recordGame(st, S.finishBoard(board, game, rng), game);
+  }
+  assert.strictEqual(st.games.length, 10);
+  assert.strictEqual(st.record.W + st.record.D + st.record.L, 10);
+  assert.ok(S.reportDue(st));
+  const rep = S.seasonReport(st);
+  assert.deepStrictEqual([rep.fromGame, rep.toGame, rep.trainings], [1, 10, 9]);
+  st = S.addReport(st, rep);
+  assert.strictEqual(S.reportDue(st), false);
+  assert.ok(S.fallbackSeasonCoach(st, rep).includes('1~10번째'));
+  const { buildPrompt } = require('../js/prompts.js');
+  const p = buildPrompt('season', { state: st, report: rep });
+  assert.ok(p.user.includes(`${rep.rec.W}승`) && p.user.includes('지금까지'));
+  const c = buildPrompt('commentary', { state: st, game: { events: [], rating: { label: '무난' }, line: { ab: 0, hits: 0, hr: 0, rbi: 0, bb: 0, nicePlays: 0, errors: 0 } },
+    match: { no: 3, myTeam: '광주 호랑이즈', opp: '대구 사자즈', us: 5, them: 3, resultLabel: '승리' } });
+  assert.ok(c.user.includes('5:3') && c.user.includes('시즌 3번째'));
+});

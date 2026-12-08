@@ -12,7 +12,7 @@
     return ready;
   }
 
-  async function call(kind, payload) {
+  async function call(kind, payload, retry = 1) {
     if (!(await available())) return null;
     try {
       const p = GamePrompts.buildPrompt(kind, payload);
@@ -20,7 +20,7 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ system: p.system, user: p.user, maxTokens: p.maxTokens }),
       });
-      if (!res.ok) return null;
+      if (!res.ok) return retry > 0 ? call(kind, payload, retry - 1) : null; // 가끔 빈 응답이 와서 한 번만 다시 시도
       const data = await res.json();
       return data.text || null;
     } catch (e) { return null; }
@@ -28,7 +28,8 @@
 
   root.GameAI = {
     available,
-    commentary: (state, game) => call('commentary', { state, game }),     // 개막전 문자중계
+    commentary: (state, game, match) => call('commentary', { state, game, match }), // 경기 문자중계 (match: 시즌 경기 정보)
+    seasonCoach: (state, report) => call('season', { state, report }),     // 10경기마다 시즌 리포트 코치 한마디
     matchReason: (state, match) => call('match-reason', { state, match }), // KBO 매칭 이유
     coachFeedback: (state, report) => call('coach', { state, report }),    // 주간 코치 피드백
   };
