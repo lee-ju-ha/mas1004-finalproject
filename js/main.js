@@ -1,6 +1,6 @@
 // 게임1 "Clutch Time"(옛 이름 스프링캠프) 시즌 모드 화면 흐름 (2026-12-08: 게임1·2 합침)
 // 시작 → 구단 선택 → 트라이아웃(미니게임 7종) → 포지션 → 메인(훈련하기 / 경기하기) ↔ 미니게임·경기 → 결과·오늘의 닮은꼴
-// 10경기마다 시즌 리포트 (AI 코치 한마디 + 닮은 KBO 선수와 AI 이유)
+// 5경기마다 시즌 리포트 (AI 코치 한마디 + 닮은 KBO 선수와 AI 이유)
 // 규칙은 logic.js(훈련·경기)와 season.js(시즌·스코어·전적)에만 있고, 여기는 화면만 다룬다
 (function () {
   const { STATS, POSITIONS } = GameData;
@@ -158,7 +158,7 @@
       <div class="card" style="text-align:center">
         <p class="sub" style="margin:0">시즌 전적</p>
         <div class="big" style="font-size:32px">${S.recordText(rec)}</div>
-        <p class="sub" style="margin:0">승률 ${S.winRate(rec)} · 다음 시즌 리포트까지 ${S.REPORT_EVERY - (state.games.length % S.REPORT_EVERY)}경기</p>
+        <p class="sub" style="margin:0">승률 ${S.winRate(rec)} · ${(x => `${x.label} ${x.value}`)(S.rateStat(state.games, state.position))} · 다음 시즌 리포트까지 ${S.REPORT_EVERY - (state.games.length % S.REPORT_EVERY)}경기</p>
       </div>
       <div class="card">${stats.map(statBlock).join('')}</div>
       <div class="card">
@@ -359,7 +359,7 @@
     if ($('#reason')) $('#reason').textContent = ai || S.fallbackTodayReason(state, game, look);
   }
 
-  // ---------- 10경기마다 시즌 리포트: AI 코치 한마디 + 닮은 KBO 선수 ----------
+  // ---------- 5경기마다 시즌 리포트: AI 코치 한마디 + 닮은 KBO 선수 ----------
   async function seasonReportScreen() {
     const report = S.seasonReport(state);
     state = S.addReport(state, report); save();
@@ -383,6 +383,7 @@
         <p class="sub" style="margin:0">${report.fromGame}~${report.toGame}번째 경기</p>
         <div class="big" style="font-size:32px">${r.W}승 ${r.D}무 ${r.L}패</div>
         <p class="sub" style="margin:0">득점 ${report.runsFor} · 실점 ${report.runsAgainst} · 시즌 전체 ${S.recordText(report.total)}</p>
+        ${report.rate ? `<p style="margin:8px 0 0">내 ${report.rate.label} <b>${report.rate.period}</b> <small class="sub">(시즌 ${report.rate.season})</small></p>` : ''}
       </div>
       <div class="card"><b>코치 한마디</b><p id="coach">${report.coach ? esc(report.coach) : '코치가 경기 기록을 살펴보는 중...'}</p></div>
       <div class="card"><b>이 기간 훈련 ${report.trainings}회</b>

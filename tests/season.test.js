@@ -136,7 +136,7 @@ test('구단마다 선수 색이 정해져 있다', () => {
   assert.notDeepStrictEqual(S.TEAM_COLORS.kt, S.TEAM_COLORS.kia);
 });
 
-test('게임1 시즌 모드: 훈련·경기·10경기 리포트 (피로도 없음)', () => {
+test('게임1 시즌 모드: 훈련·경기·5경기 리포트 (피로도 없음)', () => {
   const rng = seeded(21);
   let st = S.newCareer('주하', 'kia', 'infielder', null);
   assert.notStrictEqual(st.nextOpp, 'kia');
@@ -146,26 +146,29 @@ test('게임1 시즌 모드: 훈련·경기·10경기 리포트 (피로도 없�
   assert.ok(st.history.every(h => h.xpGain > 0)); // 피로로 경험치가 줄지 않음
   st.levels.batting = 4;
   assert.strictEqual(S.matchSetup(st).levels.batting, 4);
-  for (let g = 0; g < 10; g++) {
+  for (let g = 0; g < 5; g++) {
     assert.strictEqual(S.reportDue(st), false);
     const live = L.startLiveGame(S.matchSetup(st), rng);
     while (!live.done) { const sp = L.nextPlay(live); L.applyPlay(live, sp.auto ? null : L.autoResult(sp, rng), rng); }
     const game = L.finishLiveGame(live), board = S.newBoard(live.kind, rng);
     st = S.recordGame(st, S.finishBoard(board, game, rng), game);
   }
-  assert.strictEqual(st.games.length, 10);
+  assert.strictEqual(st.games.length, 5);
   assert.strictEqual(st.fatigue, 0);
   assert.ok(st.games.every(g => typeof g.look === 'string' && g.look));
-  assert.strictEqual(st.record.W + st.record.D + st.record.L, 10);
+  assert.strictEqual(st.record.W + st.record.D + st.record.L, 5);
   assert.ok(S.reportDue(st));
   const rep = S.seasonReport(st);
-  assert.deepStrictEqual([rep.fromGame, rep.toGame, rep.trainings], [1, 10, 9]);
+  assert.deepStrictEqual([rep.fromGame, rep.toGame, rep.trainings], [1, 5, 9]);
+  const ab = st.games.reduce((a, g) => a + g.stat.ab, 0), h = st.games.reduce((a, g) => a + g.stat.h, 0);
+  assert.strictEqual(rep.rate.label, '타율');
+  assert.strictEqual(rep.rate.period, (h / ab).toFixed(3).replace(/^0/, ''));
   st = S.addReport(st, rep);
   assert.strictEqual(S.reportDue(st), false);
-  assert.ok(S.fallbackSeasonCoach(st, rep).includes('1~10번째'));
+  assert.ok(S.fallbackSeasonCoach(st, rep).includes('1~5번째') && S.fallbackSeasonCoach(st, rep).includes('타율'));
   const { buildPrompt } = require('../js/prompts.js');
   const p = buildPrompt('season', { state: st, report: rep });
-  assert.ok(p.user.includes(`${rep.rec.W}승`) && p.user.includes('지금까지'));
+  assert.ok(p.user.includes(`${rep.rec.W}승`) && p.user.includes('지금까지') && p.user.includes(`타율: 이번 5경기 ${rep.rate.period}`));
   const c = buildPrompt('commentary', { state: st, game: { events: [], rating: { label: '무난' }, line: { ab: 0, hits: 0, hr: 0, rbi: 0, bb: 0, nicePlays: 0, errors: 0 } },
     match: { no: 3, myTeam: '광주 호랑이즈', opp: '대구 사자즈', us: 5, them: 3, resultLabel: '승리' } });
   assert.ok(c.user.includes('5:3') && c.user.includes('시즌 3번째'));
@@ -190,4 +193,10 @@ test('오늘의 닮은꼴: 그 경기 기록으로 KBO 선수를 고른다', () 
   const p = buildPrompt('today', { state: { name: '주하', position: 'outfielder' }, game: fielder({ hits: 3, hr: 2, rbi: 4 }), look: slug,
     match: { no: 2, myTeam: '광주 호랑이즈', opp: '대구 사자즈', us: 6, them: 2, resultLabel: '승리' } });
   assert.ok(p.user.includes(slug.player.name) && p.user.includes('6:2') && p.user.includes('2홈런'));
+});
+
+test('평균자책점·타율 계산', () => {
+  assert.deepStrictEqual(S.rateStat([{ stat: { ip: 6, r: 2 } }, { stat: { ip: 3, r: 1 } }], 'pitcher'), { label: '평균자책점', value: '3.00' });
+  assert.deepStrictEqual(S.rateStat([{ stat: { ab: 4, h: 1 } }, { stat: { ab: 5, h: 2 } }, {}], 'catcher'), { label: '타율', value: '.333' });
+  assert.strictEqual(S.rateStat([], 'pitcher').value, '-');
 });

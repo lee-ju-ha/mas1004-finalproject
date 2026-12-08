@@ -142,7 +142,7 @@
     return rows;
   }
   // ---------- 게임1 시즌 모드 (훈련·경기를 자유롭게 오가며 전적을 쌓음, 피로도 없음) ----------
-  const REPORT_EVERY = 10; // 10경기마다 시즌 리포트(AI 코치 한마디 + 닮은 KBO 선수)
+  const REPORT_EVERY = 5; // 5경기마다 (12/8 사용자 요청 10→5) 시즌 리포트(AI 코치 한마디 + 닮은 KBO 선수)
   const clone = o => JSON.parse(JSON.stringify(o));
   function newCareer(name, team, position, tryout) {
     return { ...L.newPlayer(name, position), mode: 'season', team, tryout: tryout || null,
@@ -155,13 +155,25 @@
     const s = clone(state);
     s.record[score.result]++;
     s.games.push({ no: s.games.length + 1, opp: s.nextOpp, us: score.usRuns, them: score.themRuns, result: score.result,
-      line: L.lineSummary(game), rating: ratingLabel(game), look: todayMatch(game, s.position).player.name });
+      line: L.lineSummary(game), rating: ratingLabel(game), stat: gameStat(game), look: todayMatch(game, s.position).player.name });
     s.day++;
     s.nextOpp = pickOpponent(s.team);
     return s;
   }
   function reportDue(state) { return state.games.length > 0 && state.games.length % REPORT_EVERY === 0 && state.reports.length < state.games.length / REPORT_EVERY; }
-  // 지난 리포트 이후 10경기·훈련 요약
+  // 타율(야수)·평균자책점(투수) 계산용 숫자
+  function gameStat(game) { const l = game.line; return game.kind === 'pitcher' ? { ip: l.innings, r: l.runs } : { ab: l.ab, h: l.hits }; }
+  // games의 타율 또는 평균자책점. 계산할 수 없으면 '-'
+  function rateStat(games, position) {
+    const st = games.map(g => g.stat).filter(Boolean);
+    if (position === 'pitcher') {
+      const ip = st.reduce((a, x) => a + x.ip, 0), r = st.reduce((a, x) => a + x.r, 0);
+      return { label: '평균자책점', value: ip ? (r * 9 / ip).toFixed(2) : '-' };
+    }
+    const ab = st.reduce((a, x) => a + x.ab, 0), h = st.reduce((a, x) => a + x.h, 0);
+    return { label: '타율', value: ab ? (h / ab).toFixed(3).replace(/^0/, '') : '-' };
+  }
+  // 지난 리포트 이후 5경기·훈련 요약
   function seasonReport(state) {
     const last = state.reports[state.reports.length - 1], from = last ? last.historyAt : 0;
     const hs = state.history.slice(from), games = state.games.slice(-REPORT_EVERY);
@@ -171,13 +183,14 @@
     return { no: state.reports.length + 1, fromGame: games[0].no, toGame: games[games.length - 1].no, rec, total: { ...state.record },
       runsFor: games.reduce((a, g) => a + g.us, 0), runsAgainst: games.reduce((a, g) => a + g.them, 0),
       trainings: hs.length, counts, gains, xp: { ...state.xp }, avgScore: hs.length ? Math.round(hs.reduce((a, x) => a + x.score, 0) / hs.length * 10) / 10 : 0,
-      lines: games.map(g => g.line), historyAt: state.history.length };
+      lines: games.map(g => g.line), historyAt: state.history.length,
+      rate: { label: rateStat(games, state.position).label, period: rateStat(games, state.position).value, season: rateStat(state.games, state.position).value } };
   }
   function addReport(state, report) { const s = clone(state); s.reports.push(report); return s; }
   function fallbackSeasonCoach(state, report) {
     const stats = POSITIONS[state.position].stats, r = report.rec;
     const least = stats.slice().sort((a, b) => report.counts[a] - report.counts[b])[0];
-    const msgs = [`${report.fromGame}~${report.toGame}번째 경기 ${r.W}승 ${r.D}무 ${r.L}패.`];
+    const msgs = [`${report.fromGame}~${report.toGame}번째 경기 ${r.W}승 ${r.D}무 ${r.L}패, ${report.rate.label} ${report.rate.period}.`];
     msgs.push(r.W > r.L ? '좋은 흐름이야, 이 기세 그대로 가자!' : r.W === r.L ? '반타작이면 나쁘지 않아. 한 끗 차이를 만들어 보자.' : '지는 경기가 많았지만, 훈련이 쌓이면 반드시 달라져.');
     if (report.trainings === 0) msgs.push('이번엔 훈련을 한 번도 안 했던데, 경기 사이사이 훈련도 챙기자.');
     else if (report.counts[least] === 0) msgs.push(`${DATA.STATS[least].training}은 안 했던데, 다음엔 조금 챙겨 보자.`);
@@ -220,7 +233,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;
