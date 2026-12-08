@@ -136,16 +136,16 @@ test('구단마다 선수 색이 정해져 있다', () => {
   assert.notDeepStrictEqual(S.TEAM_COLORS.kt, S.TEAM_COLORS.kia);
 });
 
-test('게임1 시즌 모드: 훈련·휴식·경기·10경기 리포트', () => {
+test('게임1 시즌 모드: 훈련·경기·10경기 리포트 (피로도 없음)', () => {
   const rng = seeded(21);
   let st = S.newCareer('주하', 'kia', 'infielder', null);
   assert.notStrictEqual(st.nextOpp, 'kia');
   for (let d = 0; d < 9; d++) st = S.train(st, ['batting', 'grounder', 'stamina'][d % 3], 35).state; // 휴식일 없이 계속 훈련
-  assert.ok(st.xp.batting > 0 && st.fatigue > 0);
-  const f = st.fatigue; st = S.rest(st); assert.strictEqual(st.fatigue, Math.max(0, f - L.RULES.REST_RECOVERY));
-  st.fatigue = L.RULES.TIRED_AT; st.levels.batting = 4;
-  assert.deepStrictEqual([S.matchSetup(st).tired, S.matchSetup(st).levels.batting], [true, 3]);
-  st.fatigue = 0;
+  assert.ok(st.xp.batting > 0);
+  assert.strictEqual(st.fatigue, 0);
+  assert.ok(st.history.every(h => h.xpGain > 0)); // 피로로 경험치가 줄지 않음
+  st.levels.batting = 4;
+  assert.strictEqual(S.matchSetup(st).levels.batting, 4);
   for (let g = 0; g < 10; g++) {
     assert.strictEqual(S.reportDue(st), false);
     const live = L.startLiveGame(S.matchSetup(st), rng);
@@ -154,6 +154,8 @@ test('게임1 시즌 모드: 훈련·휴식·경기·10경기 리포트', () => 
     st = S.recordGame(st, S.finishBoard(board, game, rng), game);
   }
   assert.strictEqual(st.games.length, 10);
+  assert.strictEqual(st.fatigue, 0);
+  assert.ok(st.games.every(g => typeof g.look === 'string' && g.look));
   assert.strictEqual(st.record.W + st.record.D + st.record.L, 10);
   assert.ok(S.reportDue(st));
   const rep = S.seasonReport(st);
@@ -167,4 +169,25 @@ test('게임1 시즌 모드: 훈련·휴식·경기·10경기 리포트', () => 
   const c = buildPrompt('commentary', { state: st, game: { events: [], rating: { label: '무난' }, line: { ab: 0, hits: 0, hr: 0, rbi: 0, bb: 0, nicePlays: 0, errors: 0 } },
     match: { no: 3, myTeam: '광주 호랑이즈', opp: '대구 사자즈', us: 5, them: 3, resultLabel: '승리' } });
   assert.ok(c.user.includes('5:3') && c.user.includes('시즌 3번째'));
+});
+
+test('오늘의 닮은꼴: 그 경기 기록으로 KBO 선수를 고른다', () => {
+  const { KBO_PLAYERS } = require('../js/data.js');
+  const fielder = (line, events = []) => ({ kind: 'fielder', events, rating: { label: '무난' },
+    line: { pa: 4, ab: 4, hits: 0, hr: 0, doubles: 0, rbi: 0, bb: 0, k: 0, nicePlays: 0, errors: 0, ...line } });
+  const slug = S.todayMatch(fielder({ hits: 3, hr: 2, rbi: 4 }), 'outfielder');
+  assert.ok(['구자욱', '레이예스'].includes(slug.player.name), slug.player.name);
+  assert.match(slug.hook, /2홈런/);
+  const glove = S.todayMatch(fielder({ nicePlays: 2 }, [{ type: 'ROUTINE' }, { type: 'ROUTINE' }]), 'infielder');
+  assert.strictEqual(glove.player.name, '정준재');
+  const quiet = S.todayMatch(fielder({}), 'catcher');
+  assert.strictEqual(quiet.hook, null);
+  assert.match(S.fallbackTodayReason({ name: '주하' }, null, quiet), /반등/);
+  const k = S.todayMatch({ kind: 'pitcher', events: [], line: { innings: 3, hits: 1, ks: 7, bbs: 0, runs: 0 } }, 'pitcher');
+  assert.ok(KBO_PLAYERS.pitcher.includes(k.player) && k.player.profile[0] >= 0.55, k.player.name);
+  assert.match(S.fallbackTodayReason({}, null, k), /탈삼진 7개/);
+  const { buildPrompt } = require('../js/prompts.js');
+  const p = buildPrompt('today', { state: { name: '주하', position: 'outfielder' }, game: fielder({ hits: 3, hr: 2, rbi: 4 }), look: slug,
+    match: { no: 2, myTeam: '광주 호랑이즈', opp: '대구 사자즈', us: 6, them: 2, resultLabel: '승리' } });
+  assert.ok(p.user.includes(slug.player.name) && p.user.includes('6:2') && p.user.includes('2홈런'));
 });

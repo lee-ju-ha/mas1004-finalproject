@@ -47,6 +47,15 @@ function buildPrompt(kind, payload) {
     };
   }
 
+  if (kind === 'today') {
+    const m = payload.look, p = m.player, x = payload.match;
+    return {
+      maxTokens: 300,
+      system: `${SYSTEM_BASE} 너는 친근한 야구 해설위원이다.`,
+      user: `선수 이름: ${name} / 포지션: ${POSITIONS[state.position].name}\n오늘 시즌 ${x.no}번째 경기 ${clean(x.myTeam)} 대 ${clean(x.opp)}, 최종 스코어 ${x.us}:${x.them} (${x.resultLabel}).\n오늘 이 선수의 기록: ${L.lineSummary(payload.game)}\n${m.hook ? `가장 눈에 띈 점: ${clean(m.hook, 40)}` : '오늘은 눈에 띄는 기록이 없었다.'}\n\n오늘 경기만 보고 고른 닮은 실제 KBO 선수: ${clean(p.name)}(${clean(p.type)}). 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n오늘 기록을 근거로 왜 이 선수를 닮았는지 2문장, 전체 100자 이내로 써라. 위 정보 외에 실제 선수나 경기에 대한 새로운 사실은 쓰지 마라.`,
+    };
+  }
+
   if (kind === 'match-reason') {
     const p = payload.match.player;
     const vec = payload.match.vector.map(v => Math.round(v * 100));
@@ -79,7 +88,7 @@ function buildPrompt(kind, payload) {
     return {
       maxTokens: 500,
       system: `${SYSTEM_BASE} 너는 프로야구 팀의 노련한 코치다. 반말로 짧고 따뜻하게 말한다.`,
-      user: `${playerLine(state)}\n\n시즌 리포트 ${r.no}: ${r.fromGame}~${r.toGame}번째 경기 ${r.rec.W}승 ${r.rec.D}무 ${r.rec.L}패 (득점 ${r.runsFor}, 실점 ${r.runsAgainst}). 시즌 전체 ${r.total.W}승 ${r.total.D}무 ${r.total.L}패.\n이 선수의 경기별 성적:\n${r.lines.map((x, i) => `${r.fromGame + i}번째: ${clean(x, 80)}`).join('\n')}\n같은 기간 훈련 ${r.trainings}회, 평균 점수 ${r.avgScore}/50:\n${detail}\n지금 피로도 ${state.fatigue}%\n\n이 10경기를 돌아보는 코치 한마디를 3문장 이내로 해라. 잘한 점 하나, 다음 10경기에 신경 쓸 점 하나(훈련이나 휴식)를 구체적으로 말해라.`,
+      user: `${playerLine(state)}\n\n시즌 리포트 ${r.no}: ${r.fromGame}~${r.toGame}번째 경기 ${r.rec.W}승 ${r.rec.D}무 ${r.rec.L}패 (득점 ${r.runsFor}, 실점 ${r.runsAgainst}). 시즌 전체 ${r.total.W}승 ${r.total.D}무 ${r.total.L}패.\n이 선수의 경기별 성적:\n${r.lines.map((x, i) => `${r.fromGame + i}번째: ${clean(x, 80)}`).join('\n')}\n같은 기간 훈련 ${r.trainings}회, 평균 점수 ${r.avgScore}/50:\n${detail}\n\n이 10경기를 돌아보는 코치 한마디를 3문장 이내로 해라. 잘한 점 하나, 다음 10경기에 신경 쓸 점 하나(어떤 훈련)를 구체적으로 말해라.`,
     };
   }
   throw new Error('unknown kind');

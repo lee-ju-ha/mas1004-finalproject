@@ -249,7 +249,6 @@ test('경험치 효과: 제구가 높으면 볼도 범타, 구속이 높으면 �
   };
   assert.ok(run(1, 0) < 200 && run(10, 0) > 700, 'ball → out');
   assert.ok(run(10, 2.5) > run(1, 2.5) + 300, 'near miss');
-  assert.match(L.campGuide('pitcher')[0].items.join(' '), new RegExp(`\\+${L.RULES.GAME_FATIGUE}`));
 });
 
 test('직접 하는 개막전: 레벨이 높을수록 자동 진행 성적이 좋다', () => {
@@ -278,16 +277,15 @@ test('개막전은 프로 상대라 완벽한 플레이도 항상 성공하지�
   assert.ok(caughtHits > 40 && caughtHits < 150, 'caught hits ' + caughtHits);
 });
 
-test('캠프 안내창: 피로·경험치·개막전 효과를 포지션별로 설명', () => {
+test('게임 안내창: 경험치·경기 효과를 포지션별로 설명', () => {
   for (const pos of Object.keys(POSITIONS)) {
     const g = L.campGuide(pos);
-    assert.strictEqual(g.length, 3);
+    assert.strictEqual(g.length, 2);
     for (const sec of g) assert.ok(sec.items.length >= 2 && sec.items.every(t => typeof t === 'string' && !t.includes('undefined')), pos);
   }
-  assert.ok(L.campGuide('pitcher')[2].items.some(t => t.includes('구속')));
-  assert.ok(L.campGuide('catcher')[2].items.some(t => t.includes('블로킹')));
-  // 안내 문장의 숫자가 실제 규칙과 같다
-  assert.ok(L.campGuide('pitcher')[0].items[0].includes(`+${L.RULES.TRAIN_FATIGUE}`));
+  assert.ok(L.campGuide('pitcher')[1].items.some(t => t.includes('구속')));
+  assert.ok(L.campGuide('catcher')[1].items.some(t => t.includes('블로킹')));
+  assert.ok(L.campGuide('pitcher').every(sec => sec.items.every(t => !t.includes('피로'))));
   assert.strictEqual(L.fatigueMult(40), 0.8);
   assert.strictEqual(L.fatigueMult(70), 0.5);
 });

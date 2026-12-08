@@ -1,5 +1,5 @@
 // 게임1 "스프링캠프" 시즌 모드 화면 흐름 (2026-12-08: 게임1·2 합침)
-// 시작 → 구단 선택 → 트라이아웃(미니게임 7종) → 포지션 → 메인(훈련하기 / 휴식하기 / 경기하기) ↔ 미니게임·경기 → 문자중계·결과
+// 시작 → 구단 선택 → 트라이아웃(미니게임 7종) → 포지션 → 메인(훈련하기 / 경기하기) ↔ 미니게임·경기 → 결과·오늘의 닮은꼴
 // 10경기마다 시즌 리포트 (AI 코치 한마디 + 닮은 KBO 선수와 AI 이유)
 // 규칙은 logic.js(훈련·경기)와 season.js(시즌·스코어·전적)에만 있고, 여기는 화면만 다룬다
 (function () {
@@ -142,22 +142,16 @@
     $('#home').onclick = startScreen;
   }
 
-  // ---------- 메인: 훈련하기 / 휴식하기 / 경기하기 ----------
+  // ---------- 메인: 훈련하기 / 경기하기 ----------
   function statBlock(s) {
     const xp = state.xp[s], max = L.RULES.MAX_XP, pct = (xp / max) * 100;
     return `<div class="stat"><div class="stat-head"><span>${STATS[s].icon} ${STATS[s].name}</span><span>${xp >= max ? 'MAX' : `경험치 ${xp}`} <small style="color:var(--muted)">/ ${max}</small></span></div>
       <div class="bar"><div style="width:${Math.min(100, pct)}%"></div></div></div>`;
   }
-  function fatigueBlock() {
-    const f = state.fatigue, tired = f >= L.RULES.TIRED_AT;
-    return `<div class="stat"><div class="stat-head"><span>😮‍💨 피로도</span><span>${f}%</span></div>
-      <div class="bar fatigue"><div style="width:${f}%"></div></div>
-      ${f >= 40 ? `<small style="color:var(--accent-2)">${tired ? '너무 지쳤어요! 훈련 효율이 절반이고, 경기에서 모든 능력이 한 단계 떨어져요.' : '피로가 쌓여 훈련 효율이 조금 떨어져요.'}</small>` : ''}</div>`;
-  }
   function hubScreen() {
     teamColor(state.team);
     if (S.reportDue(state)) return seasonReportScreen();
-    const stats = POSITIONS[state.position].stats, rec = state.record, tired = state.fatigue >= L.RULES.TIRED_AT;
+    const stats = POSITIONS[state.position].stats, rec = state.record;
     render(`
       <div class="topbar"><h2>${team(state.team)}</h2>
         <span class="sub" style="margin:0">${esc(state.name)} · ${POSITIONS[state.position].name}</span></div>
@@ -166,27 +160,25 @@
         <div class="big" style="font-size:32px">${S.recordText(rec)}</div>
         <p class="sub" style="margin:0">승률 ${S.winRate(rec)} · 다음 시즌 리포트까지 ${S.REPORT_EVERY - (state.games.length % S.REPORT_EVERY)}경기</p>
       </div>
-      <div class="card">${stats.map(statBlock).join('')}${fatigueBlock()}</div>
+      <div class="card">${stats.map(statBlock).join('')}</div>
       <div class="card">
         <h2 style="margin-top:0">⚾ 다음 경기: vs ${team(state.nextOpp)}</h2>
-        <p class="sub" style="margin:0 0 10px">${state.games.length + 1}번째 경기 · 모든 ${state.position === 'pitcher' ? '타자와의 승부' : '타석과 수비'}를 직접 해요.${tired ? ' <b style="color:var(--accent-2)">지금 나가면 능력이 한 단계 떨어져요!</b>' : ''}</p>
+        <p class="sub" style="margin:0 0 10px">${state.games.length + 1}번째 경기 · 모든 ${state.position === 'pitcher' ? '타자와의 승부' : '타석과 수비'}를 직접 해요.</p>
         <button class="btn orange" id="play">경기하기</button>
       </div>
       <div class="card">
         <h2 style="margin-top:0">🏋️ 훈련하기</h2>
         <p class="sub" style="margin:0 0 10px">미니게임 점수만큼 경험치가 쌓이고, 경험치가 높을수록 경기가 쉬워져요.</p>
         <div class="train-btns">${stats.map(s => `<button class="btn" data-stat="${s}">${STATS[s].icon} ${STATS[s].training}</button>`).join('')}</div>
-        <div class="row" style="margin-top:12px"><button class="btn ghost" id="rest">🛌 휴식하기 (피로 −${L.RULES.REST_RECOVERY})</button></div>
       </div>
       ${state.games.length ? `<div class="card"><b>최근 경기</b><ol class="log">
-        ${state.games.slice(-5).reverse().map(g => `<li>${g.no}번째 · vs ${team(g.opp)} ${g.us}:${g.them} ${S.RESULT_LABEL[g.result]} · ${esc(g.line)}</li>`).join('')}</ol></div>` : ''}
+        ${state.games.slice(-5).reverse().map(g => `<li>${g.no}번째 · vs ${team(g.opp)} ${g.us}:${g.them} ${S.RESULT_LABEL[g.result]} · ${esc(g.line)}${g.look ? ` · 닮은꼴 ${esc(g.look)}` : ''}</li>`).join('')}</ol></div>` : ''}
       <div class="card" id="league" style="display:none"></div>
       <div class="row"><button class="btn ghost small" id="guide">게임 안내 보기</button>
         ${state.reports.length ? '<button class="btn ghost small" id="lastReport">지난 시즌 리포트</button>' : ''}
         <button class="btn ghost small" id="quit">처음으로</button></div>`);
     $('#play').onclick = matchIntro;
     app.querySelectorAll('[data-stat]').forEach(b => b.onclick = () => minigameScreen(b.dataset.stat));
-    $('#rest').onclick = () => { state = S.rest(state); save(); hubScreen(); };
     $('#guide').onclick = showGuide;
     if ($('#lastReport')) $('#lastReport').onclick = () => reportView(state.reports[state.reports.length - 1], null);
     $('#quit').onclick = () => {
@@ -198,13 +190,13 @@
     showLeague();
   }
 
-  // 게임 안내창: 피로도·체력, 경험치, 경기 효과
+  // 게임 안내창: 경험치, 경기 효과
   function showGuide() {
     const back = document.createElement('div');
     back.className = 'modal-back';
     back.innerHTML = `<div class="card modal" role="dialog" aria-modal="true" aria-label="게임 안내">
       <h2>게임 안내</h2>
-      <p class="sub" style="margin:0 0 6px">훈련·휴식·경기를 자유롭게 골라요. ${S.REPORT_EVERY}경기마다 코치의 시즌 리포트가 나와요.</p>
+      <p class="sub" style="margin:0 0 6px">훈련과 경기를 자유롭게 골라요. ${S.REPORT_EVERY}경기마다 코치의 시즌 리포트가 나와요.</p>
       ${L.campGuide(state.position).map(g => `<b>${g.title}</b><ul class="guide">${g.items.map(i => `<li>${i}</li>`).join('')}</ul>`).join('')}
       <button class="btn orange" id="guideOk">알겠어요!</button></div>`;
     document.body.appendChild(back);
@@ -249,7 +241,6 @@
     const { state: s, result } = S.train(state, stat, score);
     state = s; save();
     const notes = [];
-    if (result.fatigueMult < 1) notes.push(`피로 때문에 효율 ×${result.fatigueMult}`);
     if (result.repeatMult < 1) notes.push(`같은 훈련 연속이라 효율 ×${result.repeatMult}`);
     render(`
       <div class="card" style="text-align:center">
@@ -268,11 +259,11 @@
     render(`
       <h1 style="text-align:center">${team(state.team)}<br><small style="font-size:18px">vs</small><br>${team(opp)}</h1>
       <div class="card"><b>${state.games.length + 1}번째 경기 · 선발 ${POSITIONS[state.position].name} ${esc(state.name)}</b>
-        <p class="sub" style="margin:4px 0 0">${st.map(s => `${STATS[s].name} 경험치 ${state.xp[s]}`).join(' · ')}${setup.tired ? ' · <b style="color:var(--accent-2)">피로로 능력 한 단계 하락</b>' : ''}</p>
+        <p class="sub" style="margin:4px 0 0">${st.map(s => `${STATS[s].name} 경험치 ${state.xp[s]}`).join(' · ')}</p>
         <p style="margin:8px 0 0">${state.position === 'pitcher'
           ? '타자마다 제구 1구로 승부해요. 구속·제구 경험치가 높으면 목표 칸을 놓쳐도 범타가 잘 나오고, 체력 경험치가 높으면 더 오래 던져요.'
           : `타석마다 타격 1번(파울은 2번까지 다시), 수비 기회마다 ${STATS[st[1]].training} 1번을 해요. 경험치가 높을수록 공이 느리고 판정이 넓어져요.`}</p>
-        <p class="sub" style="margin:6px 0 0">9회까지 동점이면 12회까지 연장, 그래도 같으면 무승부예요. 경기를 하면 피로가 ${L.RULES.GAME_FATIGUE} 쌓여요.</p></div>
+        <p class="sub" style="margin:6px 0 0">9회까지 동점이면 12회까지 연장, 그래도 같으면 무승부예요.</p></div>
       <div class="row"><button class="btn orange" id="play">경기 시작!</button>
         <button class="btn ghost small" id="back">메인으로</button></div>`);
     $('#play').onclick = () => liveGameScreen(setup, opp);
@@ -316,6 +307,7 @@
       lastGame = spec.game;
       current = Minigames.run(spec.game, cv, spec.level, (score, results) => {
         current = null;
+        if (finished || live.done) return; // '남은 경기 자동 진행'으로 이미 끝난 경기
         showMsg(play(spec, (results && results[0]) || { pts: 0, kind: 'miss' }), step);
       }, { rounds: 1, quick: true, board: spec.title, pro: true, slow: 0.75, scoreText: S.liveScoreText(board, live) });
     }
@@ -324,7 +316,7 @@
       const game = L.finishLiveGame(live), score = S.finishBoard(board, game);
       state = S.recordGame(state, score, game); save();
       leagueApi({ team: state.team, opponent: opp, result: score.result, us: score.usRuns, them: score.themRuns });
-      commentaryScreen(game, score, opp);
+      resultScreen(game, score, opp);
     }
     head();
     $('#start').onclick = () => { $('#ov').remove(); step(); };
@@ -335,11 +327,12 @@
     };
   }
 
-  // ---------- 경기 후: 이닝별 점수판 + 하이라이트 문자중계(AI) ----------
-  async function commentaryScreen(game, score, opp) {
+  // ---------- 경기 후: 이닝별 점수판 + 오늘의 닮은꼴 KBO 선수(AI 이유) ----------
+  async function resultScreen(game, score, opp) {
     const n = score.us.length, cols = Array.from({ length: n }, (_, i) => i + 1), no = state.games.length;
     const row = (name, arr, total, me) => `<tr${me ? ' class="me"' : ''}><th>${name}</th>${arr.map(r => `<td>${r}</td>`).join('')}<td class="r">${total}</td></tr>`;
     const label = S.RESULT_LABEL[score.result];
+    const look = S.todayMatch(game, state.position), p = look.player;
     render(`
       <div class="card" style="text-align:center">
         <p class="sub" style="margin:0">${no}번째 경기 · ${team(state.team)} vs ${team(opp)}${score.extra ? ` · 연장 ${n}회` : ''}</p>
@@ -353,30 +346,17 @@
       </table></div>
       <div class="card"><b>내 기록 · ${POSITIONS[state.position].name}</b>
         <p style="margin:6px 0 0">${L.lineSummary(game)} · 평가: ${S.ratingLabel(game)}</p></div>
-      <h2>📻 하이라이트 문자중계</h2>
-      <div class="card"><ul class="feed" id="feed"><li id="wait">캐스터가 마이크를 잡는 중...</li></ul></div>
-      <div id="after"></div>`);
+      <div class="card" style="text-align:center"><b>오늘의 닮은꼴 KBO 선수</b>
+        <div><span class="tag">${esc(p.type)}</span></div>
+        <div class="match-name">${esc(p.name)}</div>
+        ${p.record ? `<p class="sub" style="margin:4px 0 0">${esc(p.record)}</p>` : ''}
+        <p id="reason" style="text-align:left">해설위원이 오늘 경기를 돌아보는 중...</p></div>
+      <div class="card" style="text-align:center"><p style="margin-top:0">시즌 전적 ${S.recordText(state.record)} (승률 ${S.winRate(state.record)})</p>
+        <button class="btn orange" id="next">${S.reportDue(state) ? '📋 시즌 리포트 보기' : '메인으로'}</button></div>`);
+    $('#next').onclick = hubScreen;
     const match = { no, myTeam: team(state.team), opp: team(opp), us: score.usRuns, them: score.themRuns, resultLabel: label };
-    const ai = await GameAI.commentary(state, game, match);
-    const lines = Array.isArray(ai) ? ai : (ai ? String(ai).split('\n').map(x => x.trim()).filter(Boolean)
-      : L.fallbackCommentary(state, game, {
-        intro: `[${no}번째 경기] ${team(state.team)} 대 ${team(opp)}! 선발 ${POSITIONS[state.position].name} ${state.name}, 출격합니다.`,
-        outro: `[경기 종료] ${score.usRuns}:${score.themRuns} ${label}! ${state.name}의 오늘 평가: ${S.ratingLabel(game)}.`,
-      }));
-    const feed = $('#feed');
-    if (!feed) return;
-    if ($('#wait')) $('#wait').remove();
-    let i = 0;
-    const timer = setInterval(() => {
-      if (!feed.isConnected) return clearInterval(timer);
-      const li = document.createElement('li'); li.textContent = lines[i++]; feed.appendChild(li);
-      if (i >= lines.length) {
-        clearInterval(timer);
-        $('#after').innerHTML = `<div class="card" style="text-align:center"><p style="margin-top:0">시즌 전적 ${S.recordText(state.record)} (승률 ${S.winRate(state.record)})</p>
-          <button class="btn orange" id="next">${S.reportDue(state) ? '📋 시즌 리포트 보기' : '메인으로'}</button></div>`;
-        $('#next').onclick = hubScreen;
-      }
-    }, 450);
+    const ai = await GameAI.todayLook(state, game, match, look);
+    if ($('#reason')) $('#reason').textContent = ai || S.fallbackTodayReason(state, game, look);
   }
 
   // ---------- 10경기마다 시즌 리포트: AI 코치 한마디 + 닮은 KBO 선수 ----------

@@ -28,7 +28,8 @@
 
   root.GameAI = {
     available,
-    commentary: (state, game, match) => call('commentary', { state, game, match }), // 경기 문자중계 (match: 시즌 경기 정보)
+    todayLook: (state, game, match, look) => call('today', { state, game, match, look }), // 경기 후 오늘의 닮은꼴 이유
+    commentary: (state, game, match) => call('commentary', { state, game, match }), // (예전) 경기 문자중계
     seasonCoach: (state, report) => call('season', { state, report }),     // 10경기마다 시즌 리포트 코치 한마디
     matchReason: (state, match) => call('match-reason', { state, match }), // KBO 매칭 이유
     coachFeedback: (state, report) => call('coach', { state, report }),    // 주간 코치 피드백

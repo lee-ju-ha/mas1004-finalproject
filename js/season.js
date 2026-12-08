@@ -141,32 +141,22 @@
     rows.forEach((r, i) => { if (i === 0 || r.pct !== rows[i - 1].pct || r.W !== rows[i - 1].W || r.L !== rows[i - 1].L) rank = i + 1; r.rank = rank; });
     return rows;
   }
-  // ---------- 게임1 시즌 모드 (훈련·휴식·경기를 자유롭게 오가며 전적을 쌓음) ----------
+  // ---------- 게임1 시즌 모드 (훈련·경기를 자유롭게 오가며 전적을 쌓음, 피로도 없음) ----------
   const REPORT_EVERY = 10; // 10경기마다 시즌 리포트(AI 코치 한마디 + 닮은 KBO 선수)
   const clone = o => JSON.parse(JSON.stringify(o));
-  const clampF = v => Math.max(0, Math.min(100, v));
   function newCareer(name, team, position, tryout) {
     return { ...L.newPlayer(name, position), mode: 'season', team, tryout: tryout || null,
-      record: { W: 0, D: 0, L: 0 }, games: [], reports: [], rests: 0, nextOpp: pickOpponent(team) };
+      record: { W: 0, D: 0, L: 0 }, games: [], reports: [], nextOpp: pickOpponent(team) };
   }
   function train(state, stat, score) { return L.applyTraining(state, stat, score, { free: true }); }
-  function rest(state) {
-    const s = clone(state);
-    s.fatigue = clampF(s.fatigue - L.RULES.REST_RECOVERY); s.rests++; s.day++;
-    return s;
-  }
-  // 경기에 나갈 때의 능력: 피로 70% 이상이면 모든 능력 한 단계 하락
-  function matchSetup(state) {
-    const tired = state.fatigue >= L.RULES.TIRED_AT, levels = {};
-    for (const [k, v] of Object.entries(state.levels)) levels[k] = Math.max(1, v - (tired ? 1 : 0));
-    return { position: state.position, levels, tired };
-  }
+  // 경기에 나갈 때의 능력 = 지금 경험치 그대로
+  function matchSetup(state) { return { position: state.position, levels: { ...state.levels } }; }
   function recordGame(state, score, game) {
     const s = clone(state);
     s.record[score.result]++;
     s.games.push({ no: s.games.length + 1, opp: s.nextOpp, us: score.usRuns, them: score.themRuns, result: score.result,
-      line: L.lineSummary(game), rating: ratingLabel(game) });
-    s.fatigue = clampF(s.fatigue + L.RULES.GAME_FATIGUE); s.day++;
+      line: L.lineSummary(game), rating: ratingLabel(game), look: todayMatch(game, s.position).player.name });
+    s.day++;
     s.nextOpp = pickOpponent(s.team);
     return s;
   }
@@ -191,8 +181,38 @@
     msgs.push(r.W > r.L ? '좋은 흐름이야, 이 기세 그대로 가자!' : r.W === r.L ? '반타작이면 나쁘지 않아. 한 끗 차이를 만들어 보자.' : '지는 경기가 많았지만, 훈련이 쌓이면 반드시 달라져.');
     if (report.trainings === 0) msgs.push('이번엔 훈련을 한 번도 안 했던데, 경기 사이사이 훈련도 챙기자.');
     else if (report.counts[least] === 0) msgs.push(`${DATA.STATS[least].training}은 안 했던데, 다음엔 조금 챙겨 보자.`);
-    if (state.fatigue >= L.RULES.TIRED_AT) msgs.push('피로가 많이 쌓였어. 다음 경기 전엔 꼭 쉬자.');
     return msgs.join(' ');
+  }
+
+  // ---------- 경기마다 '오늘의 닮은꼴' KBO 선수: 이 경기 기록만으로 고름 ----------
+  // KBO 선수 성향 벡터와 같은 순서: 투수 [구속, 제구, 체력], 야수 [타격, 수비, 체력]
+  const cap = v => Math.max(0, Math.min(1, v));
+  function gameFacts(game) {
+    const l = game.line;
+    if (game.kind === 'pitcher') {
+      const outs = Math.max(3, l.innings * 3);
+      return { scores: [cap(l.ks / outs * 2.5), cap(1 - (l.hits + l.bbs * 2) / outs), cap((l.innings - 3) / 6)],
+        hooks: [`탈삼진 ${l.ks}개`, `${l.innings}이닝 볼넷 ${l.bbs}개로 안정적인 투구`, `${l.innings}이닝을 책임진 투구`] };
+    }
+    const routine = game.events.filter(e => e.type === 'ROUTINE').length;
+    return { scores: [cap((l.hits + l.hr * 1.5 + l.rbi * 0.5) / 4), cap((l.nicePlays + routine * 0.4 - l.errors * 0.8) / 2), cap((l.bb + l.doubles) / 2)],
+      hooks: [`${l.ab}타수 ${l.hits}안타${l.hr ? ` ${l.hr}홈런` : ''}${l.rbi ? ` ${l.rbi}타점` : ''}`, `호수비 ${l.nicePlays}번${l.errors ? '' : ', 실책 없는 수비'}`, `볼넷·2루타로 ${l.bb + l.doubles}번 누상을 누빈 경기`] };
+  }
+  function todayMatch(game, position) {
+    const f = gameFacts(game), raw = f.scores.map(v => v * v + 0.05), sum = raw.reduce((a, b) => a + b, 0);
+    const vec = raw.map(v => v / sum);
+    let best = null;
+    for (const p of DATA.KBO_PLAYERS[position]) {
+      const d = Math.hypot(...p.profile.map((x, i) => x - vec[i]));
+      if (!best || d < best.d) best = { player: p, d };
+    }
+    const top = f.scores.indexOf(Math.max(...f.scores));
+    return { player: best.player, vector: vec, similarity: Math.round(Math.max(0, 1 - best.d / Math.SQRT2) * 100),
+      hook: f.scores[top] >= 0.1 ? f.hooks[top] : null }; // 내세울 기록이 없으면 null
+  }
+  function fallbackTodayReason(state, game, m) {
+    const who = `${m.player.style} ${m.player.name} 선수(${m.player.type})`;
+    return m.hook ? `오늘 ${m.hook}! ${who}를 닮은 경기였어요.` : `오늘은 쉽지 않은 경기였어요. 그래도 ${who}처럼 다음 경기에서 반등해 봐요.`;
   }
 
   // 시즌 경기 평가 문구 (개막전용 '개막전 MVP', '무난한 데뷔' → 'MVP', '무난한 경기')
@@ -200,7 +220,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, train, rest, matchSetup, recordGame, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;

@@ -12,7 +12,7 @@
 - `api/` Vercel 서버 함수: `/api/chat`(BAZE 호출 중계), `/api/health`. 공통 코드는 `api/_baze.js`. 키는 Vercel 환경 변수 BAZE_API_KEY
 - `dev-server.js` 로컬 실행용(이름이 server.js면 Vercel이 서버 앱으로 오인해 500 에러): 정적 파일 + 같은 `/api/*` (키는 .env)
 - `js/prompts.js` AI 프롬프트(브라우저에서 만듦). 결과 숫자는 게임이 정하고 AI는 문장만 만든다
-- `js/main.js` 게임1 화면 흐름 (2026-12-08부터 시즌 모드: 구단·트라이아웃·포지션 → 메인에서 훈련/휴식/경기 → 10경기마다 시즌 리포트). 시즌 규칙은 `js/season.js`(newCareer·train·rest·matchSetup·recordGame·seasonReport)
+- `js/main.js` 게임1 화면 흐름 (2026-12-08부터 시즌 모드: 구단·트라이아웃·포지션 → 메인에서 훈련/경기 → 경기마다 오늘의 닮은꼴 KBO 선수 → 10경기마다 시즌 리포트, 피로도 없음). 시즌 규칙은 `js/season.js`(newCareer·train·matchSetup·recordGame·todayMatch·seasonReport)
 - 게임2 "Play ball"(`/game2`, AI 없음·공개용): `game2/index.html` + `js/game2.js`(화면) + `js/season.js`(팀 스코어·전적·순위 규칙, `tests/season.test.js`). 모든 유저 리그 순위는 `api/league.js`+`api/_league.js`(Upstash Redis, Vercel Storage에서 연결 → STORAGE_KV_REST_API_URL 등, 앞부분이 달라도 찾음). 저장소 없으면 순위표만 숨김, 로컬은 메모리 저장. 미니게임·그림·경기 규칙은 본편 파일을 같이 씀 → 본편을 고치면 게임2도 확인
 
 ## 규칙

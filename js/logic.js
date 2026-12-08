@@ -57,13 +57,13 @@
   // 경험치(0~50) → 숨은 레벨(1~10). 경험치가 오르면 바로 반영된다
   function levelFromXp(xp) { return clamp(1 + Math.floor(xp * (RULES.MAX_LEVEL - 1) / RULES.MAX_XP), 1, RULES.MAX_LEVEL); }
 
-  // opts.free: 시즌 모드(휴식일·기간 제한 없음)
+  // opts.free: 시즌 모드(휴식일·기간 제한 없음, 피로도 없음)
   function applyTraining(state, stat, score, opts = {}) {
     if (!(stat in state.levels)) throw new Error('stat not for this position: ' + stat);
     if (!opts.free && (isRestDay(state.day) || isCampOver(state))) throw new Error('no training today');
     score = round1(clamp(score, 0, RULES.MAX_SCORE));
     const base = baseXp(score);
-    const fMult = fatigueMult(state.fatigue);
+    const fMult = opts.free ? 1 : fatigueMult(state.fatigue);
     const repeatMult = streakOf(state, stat) >= 2 ? 0.8 : 1.0; // 3일 연속부터 효율 감소
     const xpGain = round1(Math.min(base * fMult * repeatMult, RULES.MAX_XP - state.xp[stat])); // 50점에서 멈춤
 
@@ -75,7 +75,7 @@
     const addF = stat === 'stamina'
       ? RULES.STAMINA_TRAIN_FATIGUE
       : Math.max(8, RULES.TRAIN_FATIGUE - (staminaLv - 1));
-    s.fatigue = clamp(s.fatigue + addF - RULES.NIGHT_RECOVERY, 0, 100);
+    if (!opts.free) s.fatigue = clamp(s.fatigue + addF - RULES.NIGHT_RECOVERY, 0, 100);
     s.history.push({ day: s.day, stat, score, xpGain });
     s.day += 1;
     return { state: s, result: { stat, score, baseXp: base, xpGain, fatigueMult: fMult, repeatMult } };
@@ -447,16 +447,9 @@
     return { best, avg };
   }
 
-  // 캠프 시작 안내창 문장. 숫자는 RULES·applyTraining과 같은 값을 쓴다
+  // 게임 안내창 문장 (시즌 모드, 피로도 없음). 숫자는 RULES·applyTraining과 같은 값을 쓴다
   function campGuide(position) {
     const R = RULES;
-    const fatigue = [
-      `훈련하면 피로가 쌓여요: 일반 훈련 +${R.TRAIN_FATIGUE}, 체력 단련은 +${R.STAMINA_TRAIN_FATIGUE}.`,
-      `체력 경험치가 높을수록 다른 훈련의 피로도 덜 쌓여요 (최소 +8).`,
-      `경기를 하면 +${R.GAME_FATIGUE}. 훈련할 때마다 ${R.NIGHT_RECOVERY}, "휴식하기"를 누르면 ${R.REST_RECOVERY} 회복돼요.`,
-      `피로 40% 이상이면 경험치 ×0.8, 70% 이상이면 ×0.5로 줄어요.`,
-      `피로 70% 이상으로 경기에 나가면 모든 능력이 한 단계 떨어져요. 경기 전엔 쉬어 두세요!`,
-    ];
     const xp = [
       `미니게임 점수 ÷ 5 = 경험치 (50점이면 +10). 능력치마다 ${R.MAX_XP}점이 만점이에요.`,
       `같은 훈련을 3번 연속 하면 그때부터 경험치 ×0.8. 골고루 하는 게 유리해요.`,
@@ -471,7 +464,6 @@
       '🏃 체력: 경기 후반(4번째 타석부터) 지치지 않아요.',
     ];
     return [
-      { title: '😮‍💨 피로도와 체력', items: fatigue },
       { title: '⭐ 경험치', items: xp },
       { title: '⚾ 경기 효과', items: opening },
     ];
