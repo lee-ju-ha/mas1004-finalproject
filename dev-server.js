@@ -71,7 +71,7 @@ const server = http.createServer(async (req, res) => {
 
 if (require.main === module) {
   server.listen(PORT, () => {
-    console.log(`⚾ 스프링캠프: http://localhost:${PORT}`);
+    console.log(`⚾ Clutch Time: http://localhost:${PORT}`);
     console.log(API_KEY ? `AI 연결됨 (모델 ${MODEL})` : 'AI 키 없음: .env에 BAZE_API_KEY를 넣으면 AI 문장이 나와요. 지금은 기본 문장으로 진행돼요.');
   });
 }

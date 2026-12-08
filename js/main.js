@@ -1,4 +1,4 @@
-// 게임1 "스프링캠프" 시즌 모드 화면 흐름 (2026-12-08: 게임1·2 합침)
+// 게임1 "Clutch Time"(옛 이름 스프링캠프) 시즌 모드 화면 흐름 (2026-12-08: 게임1·2 합침)
 // 시작 → 구단 선택 → 트라이아웃(미니게임 7종) → 포지션 → 메인(훈련하기 / 경기하기) ↔ 미니게임·경기 → 결과·오늘의 닮은꼴
 // 10경기마다 시즌 리포트 (AI 코치 한마디 + 닮은 KBO 선수와 AI 이유)
 // 규칙은 logic.js(훈련·경기)와 season.js(시즌·스코어·전적)에만 있고, 여기는 화면만 다룬다
@@ -24,7 +24,7 @@
   function startScreen() {
     const saved = load();
     render(`
-      <h1>⚾ 스프링캠프</h1>
+      <h1>⚾ Clutch Time</h1>
       <p class="sub">훈련으로 경험치를 쌓고, 경기에 직접 나서서 시즌 전적을 만들어요!</p>
       ${saved ? `<div class="card"><b>이어하기</b><p class="sub" style="margin:4px 0 10px">${esc(saved.name)} · ${team(saved.team)} · ${POSITIONS[saved.position].name} · ${S.recordText(saved.record)}</p>
         <button class="btn" id="resume">이어서 하기</button></div>` : ''}
