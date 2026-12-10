@@ -1,4 +1,4 @@
-// 게임2 리그 순위: 모든 유저의 경기 결과를 구단별 승·무·패로 모은다.
+// 리그 순위: 모든 유저의 경기 결과를 구단별 승·무·패로 모은다.
 // 저장소는 Upstash Redis (Vercel Storage에서 연결하면 환경 변수가 자동으로 들어옴). 없으면 null → 화면은 순위표를 숨김.
 // 개인 정보는 받지 않고, 구단 id·결과·점수만 받는다.
 const TEAM_IDS = ['kia', 'samsung', 'lg', 'doosan', 'kt', 'ssg', 'lotte', 'hanwha', 'nc', 'kiwoom'];

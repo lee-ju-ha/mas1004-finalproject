@@ -1,4 +1,4 @@
-// 게임2 "Play ball" 규칙 (AI 없음). 순수 함수만 → node 테스트 대상
+// 시즌 규칙: 구단·팀 스코어·전적·순위·시즌 모드·은퇴 (순수 함수 → node 테스트 대상). 원래 게임2 "Play ball"용으로 만든 파일
 // 흐름: 구단 선택 → 연습(체력 단련 빼고 6종) → 포지션 → 경기 직접 플레이 → 팀 스코어로 승/무/패 → 전적 기록
 (function (root) {
   const DATA = typeof module !== 'undefined' && module.exports ? require('./data.js') : root.GameData;

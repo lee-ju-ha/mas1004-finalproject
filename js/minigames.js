@@ -90,7 +90,7 @@
 
   // ---------- 2. 제구: 스트라이크존 목표 칸 ----------
   function control(level, N = TOTAL, pro = false, opts = {}) {
-    // 프로 모드: 조준점이 더 빠름. opts.slow: 조준점 속도 배율 (게임2는 0.75로 쉽게)
+    // 프로 모드: 조준점이 더 빠름. opts.slow: 조준점 속도 배율 (시즌 경기는 0.75로 쉽게)
     const sf = (1.05 - level * 0.05) * (pro ? 1.4 : 1) * (opts.slow || 1);
     const zx = 186, zy = 78, zw = 108, zh = 150, cw = zw / 3, ch = zh / 3;
     const LIMIT = 5000; // 공 하나당 5초 안에 던지기

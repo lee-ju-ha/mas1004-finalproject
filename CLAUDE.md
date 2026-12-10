@@ -13,11 +13,12 @@
 - `dev-server.js` 로컬 실행용(이름이 server.js면 Vercel이 서버 앱으로 오인해 500 에러): 정적 파일 + 같은 `/api/*` (키는 .env)
 - `js/prompts.js` AI 프롬프트(브라우저에서 만듦). 결과 숫자는 게임이 정하고 AI는 문장만 만든다
 - `js/main.js` 게임1 화면 흐름 (2026-12-08부터 시즌 모드: 구단·트라이아웃·포지션 → 메인에서 훈련/경기 → 경기마다 오늘의 닮은꼴 KBO 선수 → 5경기마다 시즌 리포트(타율/평균자책점), 피로도 없음, 만렙이면 은퇴 → 영구결번). 영구결번은 `api/retired.js`+`api/_retired.js`(리그와 같은 Upstash, 키 retired:v1, 구단·번호당 한 명 HSETNX), 이름 금칙어는 season.js badName 시즌 규칙은 `js/season.js`(newCareer·train·matchSetup·recordGame·todayMatch·seasonReport)
-- 게임2 "Play ball"(`/game2`, AI 없음·공개용): `game2/index.html` + `js/game2.js`(화면) + `js/season.js`(팀 스코어·전적·순위 규칙, `tests/season.test.js`). 모든 유저 리그 순위는 `api/league.js`+`api/_league.js`(Upstash Redis, Vercel Storage에서 연결 → STORAGE_KV_REST_API_URL 등, 앞부분이 달라도 찾음). 저장소 없으면 순위표만 숨김, 로컬은 메모리 저장. 미니게임·그림·경기 규칙은 본편 파일을 같이 씀 → 본편을 고치면 게임2도 확인
+- 리그 순위(모든 유저 결과): `api/league.js`+`api/_league.js`(Upstash Redis, Vercel Storage에서 연결 → STORAGE_KV_REST_API_URL 등, 앞부분이 달라도 찾음). 저장소 없으면 순위표만 숨김, 로컬은 메모리 저장. 팀 스코어·전적·순위 규칙은 `js/season.js`(`tests/season.test.js`)
+- 게임2 "Play ball"(/game2)은 2026-12-10 사용자 결정으로 삭제(게임1에 기능이 다 들어감). 나중에 공개 배포는 게임1에서 BAZE 키만 빼서
 
 ## 규칙
 - 게임 규칙을 바꾸면 `tests/logic.test.js`·`tests/season.test.js`도 같이 고치고 `npm test` 통과 확인.
-- 규칙 로직은 logic.js·season.js에만. main.js·game2.js는 화면만.
+- 규칙 로직은 logic.js·season.js에만. main.js는 화면만.
 - AI가 없어도 게임이 끝까지 진행되어야 함 (발표 안전장치).
 - API 키는 절대 프런트엔드 코드나 git에 넣지 않음.
 

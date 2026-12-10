@@ -147,7 +147,7 @@ canvas { width: 100%; height: auto; display: block; background: #2f7d4a; touch-a
 .guide li::before { content: ''; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; background: var(--accent-2, #ffd23f); }
 .modal .btn { margin-top: 14px; width: 100%; }
 
-/* 게임2: 이닝별 점수판 */
+/* 이닝별 점수판 */
 .linescore { border-collapse: collapse; width: 100%; font-family: var(--pixel-font); font-size: 14px; white-space: nowrap; }
 .linescore th, .linescore td { padding: 6px 5px; text-align: center; border-bottom: 2px solid var(--line); }
 .linescore th:first-child { text-align: left; padding-right: 10px; }

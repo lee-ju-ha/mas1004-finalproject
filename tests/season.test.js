@@ -1,4 +1,4 @@
-// 게임2 "Play ball" 규칙 테스트
+// 시즌 규칙 테스트 (구단·팀 스코어·전적·순위·시즌 모드·은퇴·영구결번)
 const test = require('node:test');
 const assert = require('node:assert');
 const L = require('../js/logic.js');

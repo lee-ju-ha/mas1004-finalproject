@@ -4,7 +4,7 @@
 (function (root) {
   const W = 480, H = 320, PW = 240, PH = 160;
   const RED = '#c8102e', RED_D = '#8e0b20';
-  let TEAM = RED, TEAM_D = RED_D; // 우리 선수 헬멧·모자·유니폼 포인트 색 (게임2는 구단 색으로 바꿈)
+  let TEAM = RED, TEAM_D = RED_D; // 우리 선수 헬멧·모자·유니폼 포인트 색 (고른 구단 색으로 바꿈)
   function setTeamColor(main, dark) { TEAM = main || RED; TEAM_D = dark || RED_D; }
   const SKIN = '#f2c79b', SKIN_D = '#d9a676', INK = '#1b1f2a';
   const FONT = 'Galmuri11, "Noto Sans KR", sans-serif';
