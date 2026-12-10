@@ -8,8 +8,6 @@
 - 모든 능력치를 채우면 은퇴하고, 등번호가 모든 플레이어가 보는 구단 영구결번 목록에 올라가요
 - AI 활용 (BAZE API Gateway): 경기마다 '오늘의 닮은꼴' KBO 선수 이유, 5경기마다 코치 시즌 리포트(타율·평균자책점 포함), 닮은 KBO 선수 매칭 이유
 
-AI 없이 공개하려면 Vercel 환경 변수에서 `BAZE_API_KEY`만 빼면 돼요. 게임은 기본 문장으로 끝까지 동작해요.
-
 ## 배포 (Vercel, 링크로 공유)
 1. vercel.com에 GitHub 계정으로 로그인 → Add New Project → 이 저장소 Import
 2. Environment Variables에 `BAZE_API_KEY` = (BAZE 키) 추가 → Deploy
