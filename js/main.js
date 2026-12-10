@@ -1,6 +1,7 @@
 // 게임1 "Clutch Time"(옛 이름 스프링캠프) 시즌 모드 화면 흐름 (2026-12-08: 게임1·2 합침)
 // 시작 → 구단 선택 → 트라이아웃(미니게임 7종) → 포지션 → 메인(훈련하기 / 경기하기) ↔ 미니게임·경기 → 결과·오늘의 닮은꼴
 // 5경기마다 시즌 리포트 (AI 코치 한마디 + 닮은 KBO 선수와 AI 이유)
+// 모든 능력치 만렙이면 은퇴 → 은퇴식 + 영구결번(모든 플레이어 공유, /api/retired). 등번호는 구단 선택 뒤에 고름
 // 규칙은 logic.js(훈련·경기)와 season.js(시즌·스코어·전적)에만 있고, 여기는 화면만 다룬다
 (function () {
   const { STATS, POSITIONS } = GameData;
@@ -9,6 +10,7 @@
   const SAVE_KEY = 'spring-camp-season-v1'; // 시즌 모드 저장 (예전 2주 캠프 저장은 쓰지 않음)
   let state = null;
   let current = null; // 실행 중인 미니게임
+  let newNumber = null; // 새 시즌을 시작할 때 고른 등번호 (트라이아웃·포지션 화면을 지나 newCareer로)
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
@@ -30,12 +32,19 @@
       <div class="card">
         <label for="name">선수 이름</label>
         <input type="text" id="name" maxlength="10" placeholder="예: 이주하">
+        <p class="sub" id="nameMsg" style="margin:4px 0 0;color:var(--accent-2)"></p>
         <h2 style="margin-top:16px">새 시즌 시작</h2>
         <p class="sub" style="margin-bottom:10px">구단을 고르고 입단 트라이아웃을 본 뒤 포지션을 골라요.</p>
         <button class="btn orange" id="go">구단 고르기</button>
         ${saved ? '<p class="sub" style="margin:8px 0 0">새로 시작하면 이어하던 선수는 지워져요.</p>' : ''}
-      </div>`);
-    $('#go').onclick = () => teamScreen($('#name').value.trim() || '신인');
+      </div>
+      <div class="row"><button class="btn ghost small" id="retiredList">영구결번</button></div>`);
+    $('#retiredList').onclick = () => showRetired(saved && saved.team);
+    $('#go').onclick = () => {
+      const name = $('#name').value.trim() || '신인';
+      if (S.badName(name)) { $('#nameMsg').textContent = '이름은 영구결번 목록에 공개돼요. 다른 이름을 써 주세요.'; return; }
+      teamScreen(name);
+    };
     if ($('#resume')) $('#resume').onclick = () => { state = saved; hubScreen(); };
   }
 
@@ -49,11 +58,36 @@
       </div>
       <p class="sub" style="text-align:center">등장하는 구단은 모두 가상의 팀이에요.</p>
       <div class="row"><button class="btn ghost small" id="home">처음으로</button></div>`);
-    app.querySelectorAll('[data-team]').forEach(b => b.onclick = () => tryoutIntro(name, b.dataset.team));
+    app.querySelectorAll('[data-team]').forEach(b => b.onclick = () => numberScreen(name, b.dataset.team, n => tryoutIntro(name, b.dataset.team, n), () => teamScreen(name)));
     $('#home').onclick = startScreen;
   }
 
-  function tryoutIntro(name, myTeam) {
+  // ---------- 등번호 (영구결번된 번호는 못 고름) ----------
+  async function numberScreen(name, myTeam, then, back) {
+    render(`
+      <h2>등번호 선택</h2>
+      <p class="sub">${team(myTeam)}에서 ${esc(name)} 선수가 달 번호를 골라요. 은퇴하면 이 번호가 영구결번돼요.</p>
+      <div class="card"><div class="numgrid" id="nums">${Array.from({ length: 100 }, (_, i) => `<button class="num" data-n="${i}">${i}</button>`).join('')}</div>
+        <p class="sub" id="numNote" style="margin:10px 0 0">영구결번 목록을 불러오는 중...</p></div>
+      <div class="row"><button class="btn orange" id="go" disabled>이 번호로 할게요</button>
+        <button class="btn ghost small" id="back">뒤로</button></div>`);
+    let pick = null;
+    $('#back').onclick = back;
+    $('#go').onclick = () => then(pick);
+    app.querySelectorAll('.num').forEach(b => b.onclick = () => {
+      app.querySelectorAll('.num').forEach(x => x.classList.remove('selected'));
+      b.classList.add('selected'); pick = Number(b.dataset.n); $('#go').disabled = false; $('#go').textContent = `${pick}번으로 할게요`;
+    });
+    const list = await retiredApi();
+    if (!$('#nums')) return;
+    const taken = S.takenNumbers(list, myTeam);
+    app.querySelectorAll('.num').forEach(b => { if (taken.has(Number(b.dataset.n))) { b.disabled = true; b.title = '영구결번'; } });
+    $('#numNote').textContent = list ? (taken.size ? `회색 번호 ${taken.size}개는 ${team(myTeam)}의 영구결번이라 쓸 수 없어요.` : `${team(myTeam)}에는 아직 영구결번이 없어요.`)
+      : '영구결번 목록을 불러오지 못했어요. 은퇴할 때 번호가 겹치면 다시 고르게 돼요.';
+  }
+
+  function tryoutIntro(name, myTeam, number) {
+    if (number !== undefined) newNumber = number;
     render(`
       <h2>입단 트라이아웃</h2>
       <div class="card"><p style="margin-top:0">${team(myTeam)} 입단 테스트! 훈련 미니게임 ${L.TRYOUT_ORDER.length}종을 모두 해 보고, 나에게 맞는 포지션을 골라요.</p>
@@ -137,7 +171,7 @@
       app.querySelectorAll('.choice').forEach(x => x.classList.remove('selected'));
       b.classList.add('selected'); pos = b.dataset.pos; $('#go').disabled = false;
     });
-    $('#go').onclick = () => { state = S.newCareer(name, myTeam, pos, scores); save(); hubScreen(); };
+    $('#go').onclick = () => { state = S.newCareer(name, myTeam, pos, scores, newNumber); save(); hubScreen(); };
     $('#home').onclick = startScreen;
   }
 
@@ -150,16 +184,21 @@
   function hubScreen() {
     teamColor(state.team);
     if (S.reportDue(state)) return seasonReportScreen();
+    // 등번호가 없는 예전 저장이면 먼저 번호부터
+    if (!Number.isInteger(state.number)) return numberScreen(state.name, state.team, n => { state.number = n; save(); hubScreen(); }, startScreen);
     const stats = POSITIONS[state.position].stats, rec = state.record;
     render(`
       <div class="topbar"><h2>${team(state.team)}</h2>
-        <span class="sub" style="margin:0">${esc(state.name)} · ${POSITIONS[state.position].name}</span></div>
+        <span class="sub" style="margin:0">#${state.number} ${esc(state.name)} · ${POSITIONS[state.position].name}</span></div>
       <div class="card" style="text-align:center">
         <p class="sub" style="margin:0">시즌 전적</p>
         <div class="big" style="font-size:32px">${S.recordText(rec)}</div>
         <p class="sub" style="margin:0">승률 ${S.winRate(rec)} · ${(x => `${x.label} ${x.value}`)(S.rateStat(state.games, state.position))} · 다음 시즌 리포트까지 ${S.REPORT_EVERY - (state.games.length % S.REPORT_EVERY)}경기</p>
       </div>
       <div class="card">${stats.map(statBlock).join('')}</div>
+      ${S.canRetire(state) ? `<div class="card" style="text-align:center"><h2 style="margin-top:0">🏆 모든 능력치 만렙!</h2>
+        <p class="sub" style="margin:0 0 10px">경기를 더 해도 되고, 만족스러우면 은퇴해서 ${state.number}번을 ${team(state.team)} 영구결번으로 남길 수 있어요. 은퇴하면 이 선수로는 더 못 뛰어요.</p>
+        <button class="btn" id="retire">은퇴하기</button></div>` : ''}
       <div class="card">
         <h2 style="margin-top:0">⚾ 다음 경기: vs ${team(state.nextOpp)}</h2>
         <p class="sub" style="margin:0 0 10px">${state.games.length + 1}번째 경기 · 모든 ${state.position === 'pitcher' ? '타자와의 승부' : '타석과 수비'}를 직접 해요.</p>
@@ -175,8 +214,15 @@
       <div class="card" id="league" style="display:none"></div>
       <div class="row"><button class="btn ghost small" id="guide">게임 안내 보기</button>
         ${state.reports.length ? '<button class="btn ghost small" id="lastReport">지난 시즌 리포트</button>' : ''}
+        <button class="btn ghost small" id="retiredList">영구결번</button>
         <button class="btn ghost small" id="quit">처음으로</button></div>`);
     $('#play').onclick = matchIntro;
+    $('#retiredList').onclick = () => showRetired(state.team);
+    if ($('#retire')) $('#retire').onclick = () => {
+      const b = $('#retire');
+      if (b.dataset.armed) return retireScreen();
+      b.dataset.armed = '1'; b.textContent = '정말 은퇴할까요? (한 번 더 누르기)';
+    };
     app.querySelectorAll('[data-stat]').forEach(b => b.onclick = () => minigameScreen(b.dataset.stat));
     $('#guide').onclick = showGuide;
     if ($('#lastReport')) $('#lastReport').onclick = () => reportView(state.reports[state.reports.length - 1], null);
@@ -201,6 +247,79 @@
     document.body.appendChild(back);
     back.querySelector('#guideOk').onclick = () => back.remove();
     back.querySelector('#guideOk').focus();
+  }
+
+  // ---------- 영구결번 (모든 플레이어) ----------
+  // 서버 저장소가 없거나 실패하면 null. POST는 { ok, status, teams }
+  async function retiredApi(body) {
+    if (!location.protocol.startsWith('http')) return null;
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const res = await fetch('/api/retired', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal } : { signal: ctrl.signal });
+      const json = await res.json();
+      if (body) return { ok: Boolean(json && json.ok), status: res.status, teams: json && json.teams };
+      return json && json.ok ? json.teams : null;
+    } catch (e) { return body ? { ok: false, status: 0 } : null; } finally { clearTimeout(timer); }
+  }
+  const entryLine = e => `${POSITIONS[e.position] ? POSITIONS[e.position].name : ''} · ${e.games}경기 ${S.recordText(e.record)} · ${e.position === 'pitcher' ? '평균자책점' : '타율'} ${esc(e.rate)}${e.look ? ` · 닮은꼴 ${esc(e.look)}` : ''}`;
+  async function showRetired(myTeam) {
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<div class="card modal" role="dialog" aria-modal="true" aria-label="영구결번">
+      <h2>🏆 영구결번</h2><p class="sub" style="margin:0">모든 플레이어의 은퇴 선수예요. 구단마다 번호는 한 명만!</p>
+      <div id="retBody"><p>불러오는 중...</p></div>
+      <button class="btn orange" id="retOk">닫기</button></div>`;
+    document.body.appendChild(back);
+    back.querySelector('#retOk').onclick = () => back.remove();
+    back.querySelector('#retOk').focus();
+    const list = await retiredApi(), body = back.querySelector('#retBody');
+    if (!body) return;
+    if (!list) { body.innerHTML = '<p>영구결번 목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; return; }
+    const teams = myTeam ? [S.teamById(myTeam), ...S.TEAMS.filter(t => t.id !== myTeam)] : S.TEAMS;
+    body.innerHTML = teams.map(t => `<b>${t.name}${t.id === myTeam ? ' (내 구단)' : ''}</b>${list[t.id] && list[t.id].length
+      ? `<ul class="guide retired">${list[t.id].map(e => `<li><span class="retnum">${e.number}</span> <b style="display:inline">${esc(e.name)}</b><br><small class="sub">${entryLine(e)} · ${esc(e.date || '')}</small></li>`).join('')}</ul>`
+      : '<p class="sub" style="margin:4px 0">아직 없어요.</p>'}`).join('');
+  }
+
+  // ---------- 은퇴식: 통산 성적 + 영구결번 등록 ----------
+  async function retireScreen() {
+    const e = S.careerEntry(state);
+    render(`
+      <div class="card" style="text-align:center">
+        <p class="sub" style="margin:0">${team(state.team)} 은퇴식</p>
+        <div class="retnum big-num">${e.number}</div>
+        <div class="match-name">${esc(e.name)}</div>
+        <p class="sub" style="margin:0">${POSITIONS[e.position].name} · ${e.games}경기</p>
+      </div>
+      <div class="card"><b>통산 성적</b>
+        <p style="margin:6px 0 0">${S.recordText(e.record)} (승률 ${S.winRate(e.record)})</p>
+        <p style="margin:4px 0 0">${e.position === 'pitcher' ? '평균자책점' : '타율'} ${e.rate}</p>
+        <p style="margin:4px 0 0">가장 많이 닮았던 KBO 선수: ${esc(e.look)}</p>
+        <p class="sub" style="margin:8px 0 0">시즌 리포트 ${state.reports.length}번 · 훈련 ${state.history.length}번</p></div>
+      <div class="card" style="text-align:center"><p id="retMsg" style="margin-top:0">영구결번 등록 중...</p>
+        <div class="row" style="justify-content:center"><button class="btn orange" id="retDone" style="display:none">영구결번 보기</button>
+          <button class="btn ghost small" id="retAgain" style="display:none">다시 시도</button>
+          <button class="btn ghost small" id="retHome" style="display:none">처음으로</button></div></div>`);
+    const show = (...ids) => ids.forEach(id => { $(id).style.display = ''; });
+    const r = await retiredApi(e);
+    if (!$('#retMsg')) return;
+    if (r.ok) {
+      $('#retMsg').textContent = `${team(state.team)} ${e.number}번은 이제 영구결번이에요. 수고 많았어요, ${e.name} 선수!`;
+      const myTeam = state.team; clearSave(); state = null;
+      show('#retDone', '#retHome');
+      $('#retDone').onclick = () => showRetired(myTeam);
+      $('#retHome').onclick = startScreen;
+    } else if (r.status === 409) {
+      $('#retMsg').textContent = `그 사이 다른 플레이어가 ${team(state.team)} ${e.number}번으로 먼저 은퇴했어요. 다른 번호를 골라 다시 은퇴해 주세요.`;
+      show('#retAgain');
+      $('#retAgain').textContent = '번호 다시 고르기';
+      $('#retAgain').onclick = () => numberScreen(state.name, state.team, n => { state.number = n; save(); retireScreen(); }, hubScreen);
+    } else {
+      $('#retMsg').textContent = r.status === 400 ? '등록할 수 없는 기록이에요.' : '영구결번 등록에 실패했어요. 진행은 저장돼 있으니 잠시 뒤 다시 시도해 주세요.';
+      show('#retAgain', '#retHome');
+      $('#retAgain').onclick = retireScreen;
+      $('#retHome').textContent = '메인으로'; $('#retHome').onclick = hubScreen;
+    }
   }
 
   // ---------- 리그 순위 (모든 플레이어 결과) ----------

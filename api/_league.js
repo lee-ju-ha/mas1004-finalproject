@@ -37,16 +37,21 @@ function upstash() {
     async hincr(fields) { await call(fields.map(f => ['HINCRBY', KEY, f, 1])); },
     async hgetall() { const [flat] = await call([['HGETALL', KEY]]); const o = {}; for (let i = 0; i + 1 < (flat || []).length; i += 2) o[flat[i]] = Number(flat[i + 1]); return o; },
     async rate(ip) { const [n] = await call([['INCR', `rl:${ip}`], ['EXPIRE', `rl:${ip}`, RATE_WINDOW, 'NX']]); return n; },
+    // 영구결번(api/_retired.js)용: 비어 있을 때만 넣기(번호 중복 막기), 전부 읽기
+    async hsetnx(key, field, value) { const [n] = await call([['HSETNX', key, field, value]]); return n === 1; },
+    async hgetallRaw(key) { const [flat] = await call([['HGETALL', key]]); const o = {}; for (let i = 0; i + 1 < (flat || []).length; i += 2) o[flat[i]] = flat[i + 1]; return o; },
   };
 }
 
 // 로컬 실행·테스트용 메모리 저장소
 function memoryStore() {
-  const h = {}, rl = {};
+  const h = {}, rl = {}, hk = {};
   return {
     async hincr(fields) { for (const f of fields) h[f] = (h[f] || 0) + 1; },
     async hgetall() { return { ...h }; },
     async rate(ip) { rl[ip] = (rl[ip] || 0) + 1; return rl[ip]; },
+    async hsetnx(key, field, value) { const m = hk[key] || (hk[key] = {}); if (field in m) return false; m[field] = value; return true; },
+    async hgetallRaw(key) { return { ...(hk[key] || {}) }; },
   };
 }
 

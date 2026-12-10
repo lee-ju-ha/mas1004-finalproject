@@ -155,3 +155,15 @@ canvas { width: 100%; height: auto; display: block; background: #2f7d4a; touch-a
 .linescore tr.me th, .linescore tr.me td { font-weight: 700; }
 .big.result-W { color: var(--good); } .big.result-L { color: var(--accent-2); } .big.result-D { color: var(--muted); }
 .choice.team b { font-size: 18px; word-break: keep-all; }
+
+/* 등번호 고르기 · 영구결번 */
+.numgrid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+.num { font: inherit; font-family: var(--pixel-font); padding: 8px 0; background: var(--card); color: var(--text); border: 2px solid var(--text); cursor: pointer; }
+.num:hover:not(:disabled) { background: var(--bg); }
+.num.selected, .num.selected:hover { background: #dfe6ff; outline: 3px solid var(--accent-2); outline-offset: -5px; }
+.num:disabled { opacity: 0.3; cursor: not-allowed; text-decoration: line-through; }
+.retnum { display: inline-block; min-width: 2.2em; text-align: center; font-family: var(--pixel-font); font-weight: 700; color: var(--accent-2); }
+.retnum.big-num { display: block; font-size: 72px; line-height: 1; margin: 8px 0; }
+ul.retired { list-style: none; padding-left: 0; }
+ul.retired li { margin: 6px 0; }
+@media (max-width: 480px) { .numgrid { grid-template-columns: repeat(5, 1fr); } }

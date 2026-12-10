@@ -200,3 +200,44 @@ test('평균자책점·타율 계산', () => {
   assert.deepStrictEqual(S.rateStat([{ stat: { ab: 4, h: 1 } }, { stat: { ab: 5, h: 2 } }, {}], 'catcher'), { label: '타율', value: '.333' });
   assert.strictEqual(S.rateStat([], 'pitcher').value, '-');
 });
+
+test('은퇴: 만렙이면 가능, 통산 기록, 금칙어', () => {
+  let st = S.newCareer('주하', 'kia', 'infielder', null, 7);
+  assert.strictEqual(st.number, 7);
+  assert.strictEqual(S.canRetire(st), false);
+  for (const k of Object.keys(st.xp)) st.xp[k] = L.RULES.MAX_XP;
+  assert.strictEqual(S.canRetire(st), true);
+  st.record = { W: 2, D: 0, L: 1 };
+  st.games = [{ look: '김도영', stat: { ab: 4, h: 2 } }, { look: '김도영', stat: { ab: 4, h: 1 } }, { look: '오스틴', stat: { ab: 2, h: 0 } }];
+  const e = S.careerEntry(st);
+  assert.deepStrictEqual([e.number, e.games, e.rate, e.look, e.team], [7, 3, '.300', '김도영', 'kia']);
+  assert.ok(S.badName('개 새 끼') && S.badName('FUCK') && !S.badName('이주하') && !S.badName('김도영'));
+  assert.deepStrictEqual([...S.takenNumbers({ kia: [{ number: 7 }, { number: 1 }] }, 'kia')].sort(), [1, 7]);
+  assert.strictEqual(S.takenNumbers(null, 'kia').size, 0);
+});
+
+test('영구결번 서버: 검사, 같은 구단·번호는 한 명만, 너무 잦은 등록 차단', async () => {
+  const R = require('../api/_retired.js'), LG = require('../api/_league.js');
+  const store = LG.memoryStore();
+  const entry = { name: '주하', team: 'kia', number: 7, position: 'infielder', games: 3, record: { W: 2, D: 0, L: 1 }, rate: '.300', look: '김도영' };
+  assert.strictEqual(R.validate({ ...entry, number: 100 }), null);
+  assert.strictEqual(R.validate({ ...entry, name: '시발' }), null);
+  assert.strictEqual(R.validate({ ...entry, games: 5 }), null); // 전적 합과 경기 수가 다름
+  assert.strictEqual(R.validate({ ...entry, rate: '<b>' }), null);
+  assert.ok(R.validate({ ...entry, position: 'pitcher', rate: '3.25' }));
+  let [code, json] = await R.handle(store, 'POST', entry, 'a');
+  assert.strictEqual(code, 200);
+  assert.strictEqual(json.teams.kia[0].name, '주하');
+  [code] = await R.handle(store, 'POST', { ...entry, name: '다른사람' }, 'b');
+  assert.strictEqual(code, 409);
+  [code] = await R.handle(store, 'POST', { ...entry, team: 'samsung' }, 'b'); // 다른 구단 7번은 가능
+  assert.strictEqual(code, 200);
+  [code, json] = await R.handle(store, 'GET', null, 'c');
+  assert.deepStrictEqual([json.teams.kia.length, json.teams.samsung.length, json.teams.lg.length], [1, 1, 0]);
+  for (let i = 0; i < 3; i++) await R.handle(store, 'POST', { ...entry, number: 10 + i }, 'd');
+  [code] = await R.handle(store, 'POST', { ...entry, number: 20 }, 'd');
+  assert.strictEqual(code, 429);
+  assert.strictEqual((await R.handle(null, 'GET'))[0], 503);
+  // 리그 기록과 섞이지 않음
+  assert.deepStrictEqual((await store.hgetall())['retired:v1'], undefined);
+});

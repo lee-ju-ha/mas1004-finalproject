@@ -144,8 +144,8 @@
   // ---------- 게임1 시즌 모드 (훈련·경기를 자유롭게 오가며 전적을 쌓음, 피로도 없음) ----------
   const REPORT_EVERY = 5; // 5경기마다 (12/8 사용자 요청 10→5) 시즌 리포트(AI 코치 한마디 + 닮은 KBO 선수)
   const clone = o => JSON.parse(JSON.stringify(o));
-  function newCareer(name, team, position, tryout) {
-    return { ...L.newPlayer(name, position), mode: 'season', team, tryout: tryout || null,
+  function newCareer(name, team, position, tryout, number) {
+    return { ...L.newPlayer(name, position), mode: 'season', team, number: Number.isInteger(number) ? number : null, tryout: tryout || null,
       record: { W: 0, D: 0, L: 0 }, games: [], reports: [], nextOpp: pickOpponent(team) };
   }
   function train(state, stat, score) { return L.applyTraining(state, stat, score, { free: true }); }
@@ -228,12 +228,33 @@
     return m.hook ? `오늘 ${m.hook}! ${who}를 닮은 경기였어요.` : `오늘은 쉽지 않은 경기였어요. 그래도 ${who}처럼 다음 경기에서 반등해 봐요.`;
   }
 
+  // ---------- 은퇴·영구결번 ----------
+  // 모든 능력치 경험치가 만점이면 은퇴할 수 있다 (그 뒤로도 원하는 만큼 경기 가능)
+  function canRetire(state) { return Object.values(state.xp).every(x => x >= L.RULES.MAX_XP); }
+  // 공개 목록에 올라가는 이름이라 간단한 금칙어 검사 (공백·특수문자 빼고 비교)
+  const BAD_WORDS = ['시발', '씨발', '씨빨', '시바', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '새끼', 'ㅅㄲ', '좆', '존나', 'ㅈㄴ', '지랄', 'ㅈㄹ',
+    '미친', '닥쳐', '꺼져', '엠창', '애미', '느금', '니미', '섹스', '야동', 'fuck', 'shit', 'bitch', 'sex'];
+  function badName(name) {
+    const n = String(name || '').toLowerCase().replace(/[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
+    return BAD_WORDS.some(w => n.includes(w));
+  }
+  // 은퇴식에 보여 주고 영구결번 목록에 올리는 통산 기록
+  function careerEntry(state) {
+    const counts = {};
+    for (const g of state.games) if (g.look) counts[g.look] = (counts[g.look] || 0) + 1;
+    const look = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || L.matchPlayer(state).player.name;
+    return { name: String(state.name).slice(0, 10), team: state.team, number: state.number, position: state.position,
+      games: state.games.length, record: { ...state.record }, rate: rateStat(state.games, state.position).value, look };
+  }
+  // 영구결번 목록({team: [{number}, ...]})에서 그 구단이 쓸 수 없는 번호
+  function takenNumbers(list, team) { return new Set(((list && list[team]) || []).map(e => e.number)); }
+
   // 시즌 경기 평가 문구 (개막전용 '개막전 MVP', '무난한 데뷔' → 'MVP', '무난한 경기')
   const ratingLabel = game => game.rating.label.replace('개막전 ', '').replace('데뷔', '경기');
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;

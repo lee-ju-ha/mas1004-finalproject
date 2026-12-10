@@ -280,7 +280,7 @@ test('개막전은 프로 상대라 완벽한 플레이도 항상 성공하지�
 test('게임 안내창: 경험치·경기 효과를 포지션별로 설명', () => {
   for (const pos of Object.keys(POSITIONS)) {
     const g = L.campGuide(pos);
-    assert.strictEqual(g.length, 2);
+    assert.strictEqual(g.length, 3);
     for (const sec of g) assert.ok(sec.items.length >= 2 && sec.items.every(t => typeof t === 'string' && !t.includes('undefined')), pos);
   }
   assert.ok(L.campGuide('pitcher')[1].items.some(t => t.includes('구속')));
