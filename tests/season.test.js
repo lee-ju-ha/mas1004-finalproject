@@ -82,7 +82,7 @@ test('리그 순위: 승률 순, 같은 기록은 같은 순위', () => {
 
 test('리그 서버: 결과 검사, 양 팀 기록, 너무 잦은 전송 차단', async () => {
   const LG = require('../api/_league.js');
-  assert.deepStrictEqual(LG.TEAM_IDS, S.TEAMS.map(t => t.id)); // 화면과 서버의 구단 id가 같아야 함
+  assert.deepStrictEqual([...LG.TEAM_IDS].sort(), S.TEAMS.map(t => t.id).sort()); // 화면과 서버의 구단 id가 같아야 함
   assert.strictEqual(LG.validate({ team: 'kia', opponent: 'kia', result: 'W', us: 3, them: 1 }), null);
   assert.strictEqual(LG.validate({ team: 'kia', opponent: 'lg', result: 'W', us: 1, them: 3 }), null);
   assert.strictEqual(LG.validate({ team: 'kia', opponent: 'lg', result: 'D', us: 2, them: 2.5 }), null);

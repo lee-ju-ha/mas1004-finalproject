@@ -25,14 +25,13 @@
     const saved = load();
     render(`
       <h1>⚾ Clutch Time</h1>
-      <p class="sub">훈련으로 경험치를 쌓고, 경기에 직접 나서서 시즌 전적을 만들어요!</p>
       ${saved ? `<div class="card"><b>이어하기</b><p class="sub" style="margin:4px 0 10px">${esc(saved.name)} · ${team(saved.team)} · ${POSITIONS[saved.position].name} · ${S.recordText(saved.record)}</p>
         <button class="btn" id="resume">이어서 하기</button></div>` : ''}
       <div class="card">
         <label for="name">선수 이름</label>
         <input type="text" id="name" maxlength="10" placeholder="예: 이주하">
         <h2 style="margin-top:16px">새 시즌 시작</h2>
-        <p class="sub" style="margin-bottom:10px">구단을 고르고, 입단 트라이아웃(미니게임 ${L.TRYOUT_ORDER.length}종)을 본 뒤 포지션을 골라요.</p>
+        <p class="sub" style="margin-bottom:10px">구단을 고르고 입단 트라이아웃을 본 뒤 포지션을 골라요.</p>
         <button class="btn orange" id="go">구단 고르기</button>
         ${saved ? '<p class="sub" style="margin:8px 0 0">새로 시작하면 이어하던 선수는 지워져요.</p>' : ''}
       </div>`);
@@ -46,7 +45,7 @@
       <h2>구단 선택</h2>
       <p class="sub">${esc(name)} 선수, 어느 구단에 입단할까요? 상대 구단은 경기마다 바뀌어요.</p>
       <div class="grid">
-        ${S.TEAMS.map(t => `<button class="choice team" data-team="${t.id}"><b>${t.name}</b><span>${t.city}</span></button>`).join('')}
+        ${S.TEAMS.map(t => `<button class="choice team" data-team="${t.id}"><b>${t.name}</b></button>`).join('')}
       </div>
       <p class="sub" style="text-align:center">등장하는 구단은 모두 가상의 팀이에요.</p>
       <div class="row"><button class="btn ghost small" id="home">처음으로</button></div>`);
