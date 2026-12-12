@@ -146,14 +146,16 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   function newCareer(name, team, position, tryout, number) {
     return { ...L.newPlayer(name, position), mode: 'season', team, number: Number.isInteger(number) ? number : null, tryout: tryout || null,
-      record: { W: 0, D: 0, L: 0 }, games: [], reports: [], nextOpp: pickOpponent(team) };
+      record: { W: 0, D: 0, L: 0 }, games: [], reports: [], nextOpp: pickOpponent(team),
+      coins: 0, items: { cheer: 0 }, mission: null, missionLog: { done: 0, failed: 0 } };
   }
-  function train(state, stat, score) { return L.applyTraining(state, stat, score, { free: true }); }
+  function train(state, stat, score) { const r = L.applyTraining(state, stat, score, { free: true }); r.state.lastAction = 'train'; return r; }
   // 경기에 나갈 때의 능력 = 지금 경험치 그대로
   function matchSetup(state) { return { position: state.position, levels: { ...state.levels } }; }
   function recordGame(state, score, game) {
-    const s = clone(state);
+    const s = migrate(clone(state));
     s.record[score.result]++;
+    s.coins += ECON.GAME_COINS[score.result]; s.lastAction = 'game';
     s.games.push({ no: s.games.length + 1, opp: s.nextOpp, us: score.usRuns, them: score.themRuns, result: score.result,
       line: L.lineSummary(game), rating: ratingLabel(game), stat: gameStat(game), look: todayMatch(game, s.position).player.name });
     s.day++;
@@ -249,12 +251,115 @@
   // 영구결번 목록({team: [{number}, ...]})에서 그 구단이 쓸 수 없는 번호
   function takenNumbers(list, team) { return new Set(((list && list[team]) || []).map(e => e.number)); }
 
+  // ---------- 코인·미션·치어리더 (2026-12-12: 오래 하는 게임으로) ----------
+  // 코인 버는 곳: 경기(승 20·무 10·패 5), 휴식 10(연속 휴식은 안 됨), 미션 성공(보상은 미션마다)
+  // 코인 쓰는 곳: 치어리더(그 경기 동안 모든 능력 숨은 레벨 +2)
+  const ECON = { GAME_COINS: { W: 20, D: 10, L: 5 }, REST_COINS: 10, CHEER_PRICE: 50, CHEER_BOOST: 2,
+    LEGACY_COINS: 50, LEGACY_CHEER: 1 };
+  // 예전 저장(코인 없음)도 그대로 이어서 하도록 빈 칸을 채운다
+  function migrate(state) {
+    if (!state) return state;
+    if (typeof state.coins !== 'number') state.coins = 0;
+    if (!state.items) state.items = { cheer: 0 };
+    if (state.mission === undefined) state.mission = null;
+    if (!state.missionLog) state.missionLog = { done: 0, failed: 0 };
+    return state;
+  }
+  // 은퇴한 선수 수만큼 쌓이는 새 선수 보상 (작게: 코인 50 + 치어리더 1장, 은퇴 횟수와 상관없이 같음)
+  function legacyBonus(retiredCount) { return retiredCount > 0 ? { coins: ECON.LEGACY_COINS, cheer: ECON.LEGACY_CHEER } : { coins: 0, cheer: 0 }; }
+  function applyLegacy(state, bonus) {
+    const s = migrate(clone(state));
+    s.coins += bonus.coins; s.items.cheer += bonus.cheer; s.legacy = bonus.coins || bonus.cheer ? bonus : null;
+    return s;
+  }
+  function canRest(state) { return state.lastAction !== 'rest'; }
+  function rest(state) {
+    if (!canRest(state)) throw new Error('rest twice');
+    const s = migrate(clone(state));
+    s.coins += ECON.REST_COINS; s.lastAction = 'rest'; s.rests = (s.rests || 0) + 1;
+    return s;
+  }
+  function buyCheer(state) {
+    const s = migrate(clone(state));
+    if (s.coins < ECON.CHEER_PRICE) throw new Error('not enough coins');
+    s.coins -= ECON.CHEER_PRICE; s.items.cheer++;
+    return s;
+  }
+  // 치어리더를 쓰면 1장 줄이고 경기 능력을 올린 setup을 돌려준다
+  function useCheer(state) {
+    const s = migrate(clone(state));
+    if (s.items.cheer < 1) throw new Error('no cheer');
+    s.items.cheer--;
+    const setup = matchSetup(s);
+    for (const k of Object.keys(setup.levels)) setup.levels[k] = Math.min(L.RULES.MAX_LEVEL, setup.levels[k] + ECON.CHEER_BOOST);
+    setup.cheer = true;
+    return { state: s, setup };
+  }
+
+  // 미션: 숫자(목표·보상)는 게임이 정하고, AI는 말풍선 문장만 만든다. 수락해야 훈련·경기를 할 수 있다
+  // game 미션은 다음 경기 한 번으로 성공/실패, train 미션은 그 훈련을 했을 때 성공/실패
+  const MISSIONS = {
+    hits:     { scope: 'game', who: 'fielder', goal: n => `다음 경기에서 안타 ${n}개 이상`, ok: (g, sc, n) => g.line.hits >= n },
+    rbi:      { scope: 'game', who: 'fielder', goal: () => '다음 경기에서 타점 올리기', ok: g => g.line.rbi >= 1 },
+    hr:       { scope: 'game', who: 'fielder', goal: () => '다음 경기에서 홈런 치기', ok: g => g.line.hr >= 1 },
+    noError:  { scope: 'game', who: 'fielder', goal: () => '다음 경기를 실책 없이 마치기', ok: g => g.line.errors === 0 },
+    nicePlay: { scope: 'game', who: 'fielder', goal: () => '다음 경기에서 호수비 1번', ok: g => g.line.nicePlays >= 1 },
+    ks:       { scope: 'game', who: 'pitcher', goal: n => `다음 경기에서 탈삼진 ${n}개 이상`, ok: (g, sc, n) => g.line.ks >= n },
+    innings:  { scope: 'game', who: 'pitcher', goal: n => `다음 경기에서 ${n}이닝 이상 던지기`, ok: (g, sc, n) => g.line.innings >= n },
+    lowRuns:  { scope: 'game', who: 'pitcher', goal: () => '다음 경기에서 3이닝 이상 2실점 이하', ok: g => g.line.innings >= 3 && g.line.runs <= 2 },
+    win:      { scope: 'game', who: 'all', goal: () => '다음 경기 팀 승리', ok: (g, sc) => sc.result === 'W' },
+    train:    { scope: 'train', who: 'all', goal: (n, stat) => `${DATA.STATS[stat].training}에서 ${n}점 이상`, ok: (score, n) => score >= n },
+  };
+  function pickMission(state, rng = Math.random) {
+    const P = state.position === 'pitcher', lv = state.levels, ri = (a, b) => a + Math.floor(rng() * (b - a + 1));
+    if (rng() < 0.3) {
+      const stats = POSITIONS[state.position].stats, stat = stats[Math.floor(rng() * stats.length)];
+      const target = Math.min(45, 25 + (lv[stat] - 1) * 2 + ri(0, 1) * 5);
+      return makeMission('train', target, 15 + Math.round((target - 25) / 2), stat);
+    }
+    const pool = Object.keys(MISSIONS).filter(k => MISSIONS[k].scope === 'game' && (MISSIONS[k].who === 'all' || MISSIONS[k].who === (P ? 'pitcher' : 'fielder')));
+    const kind = pool[Math.floor(rng() * pool.length)];
+    if (kind === 'hits') { const n = lv.batting >= 6 ? 2 : 1; return makeMission(kind, n, n === 2 ? 45 : 25); }
+    if (kind === 'ks') { const n = lv.velo >= 6 ? 3 : 2; return makeMission(kind, n, n === 3 ? 40 : 30); }
+    if (kind === 'innings') { const n = Math.min(7, 3 + Math.floor(lv.stamina / 3)); return makeMission(kind, n, 20 + n * 5); }
+    return makeMission(kind, null, { rbi: 30, hr: 60, noError: 25, nicePlay: 35, lowRuns: 40, win: 30 }[kind]);
+  }
+  function makeMission(kind, target, reward, stat) {
+    const m = MISSIONS[kind];
+    return { kind, scope: m.scope, target, stat: stat || null, reward, goal: m.goal(target, stat), accepted: false, text: null };
+  }
+  // ev: { type: 'game', game, score } 또는 { type: 'train', stat, score }
+  // 이번 일로 미션이 끝나면 { state(미션 비움·보상 반영), outcome: { success, reward, goal } }, 상관없으면 outcome null
+  function resolveMission(state, ev) {
+    const m = state.mission;
+    if (!m || !m.accepted || m.scope !== ev.type || (m.scope === 'train' && m.stat !== ev.stat)) return { state, outcome: null };
+    const def = MISSIONS[m.kind];
+    const success = m.scope === 'game' ? Boolean(def.ok(ev.game, ev.score, m.target)) : Boolean(def.ok(ev.score, m.target));
+    const s = migrate(clone(state));
+    if (success) { s.coins += m.reward; s.missionLog.done++; } else s.missionLog.failed++;
+    s.mission = null;
+    return { state: s, outcome: { success, reward: success ? m.reward : 0, goal: m.goal } };
+  }
+  function acceptMission(state) { const s = clone(state); s.mission.accepted = true; return s; }
+  function fallbackMission(state, m) {
+    const intro = m.scope === 'train' ? `${DATA.STATS[m.stat].training} 감각을 한번 끌어올려 보자.` : `다음 상대는 ${teamById(state.nextOpp).name}!`;
+    return `${intro} ${m.goal}, 해내면 ${m.reward}코인이야. 할 수 있지?`;
+  }
+  function economyGuide() {
+    return { title: '🪙 코인·미션', items: [
+      `말풍선 미션을 수락해야 훈련·경기를 할 수 있어요. 성공하면 코인을 받아요.`,
+      `경기 승리 +${ECON.GAME_COINS.W} · 무승부 +${ECON.GAME_COINS.D} · 패배 +${ECON.GAME_COINS.L} 코인, 휴식 +${ECON.REST_COINS} 코인 (연속 휴식은 안 돼요).`,
+      `${ECON.CHEER_PRICE}코인으로 치어리더를 부를 수 있어요. 경기 전에 쓰면 그 경기 동안 모든 능력이 올라가요.`,
+      `은퇴해서 영구결번을 남기면 다음 선수가 ${ECON.LEGACY_COINS}코인과 치어리더 ${ECON.LEGACY_CHEER}장을 들고 시작해요.`,
+    ] };
+  }
+
   // 시즌 경기 평가 문구 (개막전용 '개막전 MVP', '무난한 데뷔' → 'MVP', '무난한 경기')
   const ratingLabel = game => game.rating.label.replace('개막전 ', '').replace('데뷔', '경기');
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, ECON, MISSIONS, migrate, legacyBonus, applyLegacy, canRest, rest, buyCheer, useCheer, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;

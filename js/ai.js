@@ -28,6 +28,7 @@
 
   root.GameAI = {
     available,
+    mission: (state, mission, ctx) => call('mission', { state, mission, ctx }), // 말풍선 미션 문장 (목표·보상은 게임이 정함)
     todayLook: (state, game, match, look) => call('today', { state, game, match, look }), // 경기 후 오늘의 닮은꼴 이유
     commentary: (state, game, match) => call('commentary', { state, game, match }), // (예전) 경기 문자중계
     seasonCoach: (state, report) => call('season', { state, report }),     // 5경기마다 시즌 리포트 코치 한마디

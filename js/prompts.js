@@ -91,6 +91,14 @@ function buildPrompt(kind, payload) {
       user: `${playerLine(state)}\n\n시즌 리포트 ${r.no}: ${r.fromGame}~${r.toGame}번째 경기 ${r.rec.W}승 ${r.rec.D}무 ${r.rec.L}패 (득점 ${r.runsFor}, 실점 ${r.runsAgainst}). 시즌 전체 ${r.total.W}승 ${r.total.D}무 ${r.total.L}패.\n이 선수의 ${r.rate.label}: 이번 ${r.toGame - r.fromGame + 1}경기 ${r.rate.period}, 시즌 전체 ${r.rate.season}\n이 선수의 경기별 성적:\n${r.lines.map((x, i) => `${r.fromGame + i}번째: ${clean(x, 80)}`).join('\n')}\n같은 기간 훈련 ${r.trainings}회, 평균 점수 ${r.avgScore}/50:\n${detail}\n\n이 ${r.toGame - r.fromGame + 1}경기를 돌아보는 코치 한마디를 3문장 이내로 해라. ${r.rate.label}을 한 번 언급하고, 잘한 점 하나, 다음 경기들에 신경 쓸 점 하나(어떤 훈련)를 구체적으로 말해라.`,
     };
   }
+  if (kind === 'mission') {
+    const m = payload.mission, x = payload.ctx || {};
+    return {
+      maxTokens: 300,
+      system: `${SYSTEM_BASE} 너는 프로야구 팀의 열정적인 코치다. 반말로 짧고 신나게 말한다.`,
+      user: `${playerLine(state)}\n시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)${x.last ? `\n지난 경기: ${clean(x.last, 80)}` : ''}${x.opp ? `\n다음 상대: ${clean(x.opp)}` : ''}\n\n이 선수에게 줄 미션: ${clean(m.goal, 40)} (성공하면 ${m.reward}코인)\n\n이 미션을 내주는 말풍선 문장을 2문장, 전체 80자 이내로 써라. 첫 문장은 지금 선수 상황(전적, 지난 경기, 경험치 중 하나)을 짚고, 둘째 문장에서 미션 목표를 그대로 말하며 도전을 권해라. 목표 숫자나 보상을 바꾸지 마라.`,
+    };
+  }
   throw new Error('unknown kind');
 }
 

@@ -167,3 +167,25 @@ canvas { width: 100%; height: auto; display: block; background: #2f7d4a; touch-a
 ul.retired { list-style: none; padding-left: 0; }
 ul.retired li { margin: 6px 0; }
 @media (max-width: 480px) { .numgrid { grid-template-columns: repeat(5, 1fr); } }
+
+/* 코인·미션 말풍선 (2026-12-12) */
+.coin { color: #b8860b; font-family: var(--pixel-font); font-weight: 700; }
+.wallet-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-family: var(--pixel-font); font-weight: 700; }
+.notice { border-color: var(--accent-2); }
+.bubble { position: relative; width: 100%; max-width: 480px; background: #fffbe6; color: #1b1f2a; padding: 18px 18px 14px;
+  border: 4px solid #1b1f2a; box-shadow: 6px 6px 0 0 #1b1f2a; animation: pop .25s steps(3); }
+.bubble::after { content: ''; position: absolute; left: 36px; bottom: -22px; width: 0; height: 0;
+  border-left: 0 solid transparent; border-right: 22px solid transparent; border-top: 22px solid #1b1f2a; }
+.bubble::before { content: ''; position: absolute; left: 40px; bottom: -12px; width: 0; height: 0; z-index: 1;
+  border-right: 13px solid transparent; border-top: 13px solid #fffbe6; }
+.bubble-title { font-family: var(--pixel-font); font-weight: 700; font-size: 20px; color: #d9480f; margin-bottom: 6px; }
+.bubble-text { font-size: 17px; line-height: 1.55; margin: 0 0 10px; min-height: 2.6em; }
+.bubble-goal { display: flex; justify-content: space-between; gap: 8px; background: #ffe9a8; padding: 8px 10px; margin-bottom: 8px;
+  font-family: var(--pixel-font); font-weight: 700; }
+.bubble .sub { color: #5b6170; }
+.dots::after { content: '...'; animation: blink 1s steps(2) infinite; }
+@keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
+.mission-ok { border-color: #2b8a3e; }
+.mission-fail { opacity: .85; }
+.cheer-tag { background: #ffe0e6; color: #c8102e; }
+label.check { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-family: inherit; font-weight: 400; cursor: pointer; }

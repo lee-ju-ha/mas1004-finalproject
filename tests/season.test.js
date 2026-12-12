@@ -241,3 +241,82 @@ test('영구결번 서버: 검사, 같은 구단·번호는 한 명만, 너무 �
   // 리그 기록과 섞이지 않음
   assert.deepStrictEqual((await store.hgetall())['retired:v1'], undefined);
 });
+
+test('코인: 경기·휴식으로 벌고, 치어리더로 씀 (연속 휴식 불가, 예전 저장 이어하기)', () => {
+  const old = S.newCareer('주하', 'kia', 'infielder', null, 7);
+  delete old.coins; delete old.items; delete old.mission; delete old.missionLog;
+  let st = S.migrate(old);
+  assert.strictEqual(st.coins, 0);
+  assert.deepStrictEqual(st.items, { cheer: 0 });
+  st = S.rest(st);
+  assert.strictEqual(st.coins, S.ECON.REST_COINS);
+  assert.strictEqual(S.canRest(st), false);
+  assert.throws(() => S.rest(st));
+  st = S.train(st, 'batting', 30).state;
+  assert.ok(S.canRest(st));
+  assert.throws(() => S.buyCheer(st));
+  st.coins = 60;
+  st = S.buyCheer(st);
+  assert.strictEqual(st.coins, 10);
+  assert.strictEqual(st.items.cheer, 1);
+  st.levels.batting = 9;
+  const r = S.useCheer(st);
+  assert.strictEqual(r.state.items.cheer, 0);
+  assert.strictEqual(r.setup.levels.batting, 10); // 최대 레벨에서 멈춤
+  assert.strictEqual(r.setup.levels.grounder, st.levels.grounder + S.ECON.CHEER_BOOST);
+  assert.strictEqual(st.items.cheer, 1); // 원래 상태는 그대로
+  const game = { kind: 'fielder', line: { pa: 4, ab: 4, hits: 2, hr: 0, doubles: 0, rbi: 1, bb: 0, k: 1, nicePlays: 0, errors: 0 }, events: [], rating: { label: '무난한 경기' } };
+  const before = st.coins;
+  st = S.recordGame(st, { result: 'W', usRuns: 3, themRuns: 1 }, game);
+  assert.strictEqual(st.coins, before + S.ECON.GAME_COINS.W);
+});
+
+test('미션: 게임이 목표·보상을 정하고, 수락 뒤 경기/훈련으로 성공·실패', () => {
+  const rng = seeded(5);
+  for (const pos of ['pitcher', 'catcher', 'infielder', 'outfielder']) {
+    const st = S.newCareer('주하', 'kia', pos, null, 7);
+    for (let i = 0; i < 60; i++) {
+      const m = S.pickMission(st, rng);
+      assert.ok(m.reward > 0 && typeof m.goal === 'string' && !m.goal.includes('undefined'), m.goal);
+      assert.strictEqual(m.accepted, false);
+      if (m.scope === 'train') assert.ok(st.levels[m.stat] !== undefined);
+      else assert.ok(['all', pos === 'pitcher' ? 'pitcher' : 'fielder'].includes(S.MISSIONS[m.kind].who), pos + m.kind);
+      assert.ok(S.fallbackMission(st, m).includes(m.goal));
+    }
+  }
+  let st = S.newCareer('주하', 'kia', 'infielder', null, 7);
+  st.mission = S.makeMission('hits', 2, 45);
+  const game = { kind: 'fielder', line: { hits: 2, rbi: 0, hr: 0, errors: 0, nicePlays: 0 } };
+  // 수락 전에는 결과에 안 들어감
+  assert.strictEqual(S.resolveMission(st, { type: 'game', game, score: { result: 'L' } }).outcome, null);
+  st = S.acceptMission(st);
+  assert.strictEqual(S.resolveMission(st, { type: 'train', stat: 'batting', score: 50 }).outcome, null); // 경기 미션은 훈련으로 안 끝남
+  let r = S.resolveMission(st, { type: 'game', game, score: { result: 'L' } });
+  assert.deepStrictEqual(r.outcome, { success: true, reward: 45, goal: st.mission.goal });
+  assert.strictEqual(r.state.coins, 45);
+  assert.strictEqual(r.state.mission, null);
+  st.mission = S.makeMission('train', 40, 22, 'grounder'); st = S.acceptMission(st);
+  assert.strictEqual(S.resolveMission(st, { type: 'train', stat: 'batting', score: 50 }).outcome, null);
+  r = S.resolveMission(st, { type: 'train', stat: 'grounder', score: 38 });
+  assert.strictEqual(r.outcome.success, false);
+  assert.strictEqual(r.state.coins, 0);
+  assert.strictEqual(r.state.missionLog.failed, 1);
+  assert.strictEqual(S.economyGuide().items.length, 4);
+});
+
+test('은퇴 보상: 은퇴한 적 있으면 새 선수에게 코인과 치어리더', () => {
+  assert.deepStrictEqual(S.legacyBonus(0), { coins: 0, cheer: 0 });
+  const b = S.legacyBonus(1);
+  assert.ok(b.coins > 0 && b.cheer > 0);
+  const st = S.applyLegacy(S.newCareer('주하', 'kia', 'pitcher', null, 7), b);
+  assert.strictEqual(st.coins, b.coins);
+  assert.strictEqual(st.items.cheer, b.cheer);
+});
+
+test('미션 프롬프트: 목표와 보상이 그대로 들어감', () => {
+  const P = require('../js/prompts.js');
+  const st = S.newCareer('주하', 'kia', 'pitcher', null, 7);
+  const m = S.makeMission('ks', 3, 40);
+  const p = P.buildPrompt('mission', { state: st, mission: m, ctx: { opp: '대구 사자즈' } });
+  assert.ok(p.user.includes(m.goal) && p.user.includes('40코인'));
+});
