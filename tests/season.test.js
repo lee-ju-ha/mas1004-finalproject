@@ -320,3 +320,11 @@ test('미션 프롬프트: 목표와 보상이 그대로 들어감', () => {
   const p = P.buildPrompt('mission', { state: st, mission: m, ctx: { opp: '대구 사자즈' } });
   assert.ok(p.user.includes(m.goal) && p.user.includes('40코인'));
 });
+
+test('체력 단련 최고 기록', () => {
+  let st = S.newCareer('주하', 'kia', 'pitcher', null, 7);
+  let r = S.recordBest(st, 4); assert.ok(r.isNew); st = r.state;
+  assert.strictEqual(st.best.runner, 4);
+  r = S.recordBest(st, 3); assert.ok(!r.isNew); assert.strictEqual(r.state.best.runner, 4);
+  r = S.recordBest(st, 12); assert.ok(r.isNew); assert.strictEqual(r.prev, 4);
+});

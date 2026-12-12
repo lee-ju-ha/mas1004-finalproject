@@ -345,6 +345,13 @@
     const intro = m.scope === 'train' ? `${DATA.STATS[m.stat].training} 감각을 한번 끌어올려 보자.` : `다음 상대는 ${teamById(state.nextOpp).name}!`;
     return `${intro} ${m.goal}, 해내면 ${m.reward}코인이야. 할 수 있지?`;
   }
+  // 체력 단련(무한 러너) 최고 기록: 넘은 장애물 개수
+  function recordBest(state, cleared) {
+    const prev = (state.best && state.best.runner) || 0;
+    if (!(cleared > prev)) return { state, isNew: false, prev };
+    const s = clone(state); s.best = { ...(s.best || {}), runner: cleared };
+    return { state: s, isNew: true, prev };
+  }
   function economyGuide() {
     return { title: '🪙 코인·미션', items: [
       `말풍선 미션을 수락해야 훈련·경기를 할 수 있어요. 성공하면 코인을 받아요.`,
@@ -359,7 +366,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, ECON, MISSIONS, migrate, legacyBonus, applyLegacy, canRest, rest, buyCheer, useCheer, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, ECON, MISSIONS, migrate, legacyBonus, applyLegacy, canRest, rest, buyCheer, useCheer, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;

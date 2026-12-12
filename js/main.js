@@ -112,7 +112,7 @@
       <div class="topbar"><h2>${title}</h2><span class="tag">${tag}</span></div>
       <div class="game-wrap">
         <canvas id="cv" width="${Minigames.W * 2}" height="${Minigames.H * 2}"></canvas>
-        <div class="overlay" id="ov"><div class="big">준비됐나요?</div>${rulesHtml(meta.rules, extra ?? '5번 도전해요 · 50점 만점')}<button class="btn orange" id="start">시작</button></div>
+        <div class="overlay" id="ov"><div class="big">준비됐나요?</div>${rulesHtml(meta.rules, extra ?? (meta.title === '체력 단련' ? '' : '5번 도전해요 · 50점 만점'))}<button class="btn orange" id="start">시작</button></div>
       </div>
       <div class="row">${buttons}</div>`;
   }
@@ -121,12 +121,12 @@
     ctx.fillStyle = '#2f7d4a'; ctx.fillRect(0, 0, Minigames.W, Minigames.H);
     return cv;
   }
-  function bindStage(type, level, onDone, onStart) {
+  function bindStage(type, level, onDone, onStart, opts) {
     const cv = blankCanvas();
     $('#start').onclick = () => {
       $('#ov').remove();
       if (onStart) onStart();
-      current = Minigames.run(type, cv, level, score => { current = null; onDone(score); });
+      current = Minigames.run(type, cv, level, (score, results, cleared) => { current = null; onDone(score, cleared); }, opts);
     };
   }
 
@@ -407,13 +407,19 @@
         <button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button>`));
     $('#back').onclick = hubScreen;
     $('#skip').onclick = () => finishTraining(stat, 35);
-    bindStage(type, level, score => finishTraining(stat, score), () => { $('#back').disabled = true; });
+    bindStage(type, level, (score, cleared) => finishTraining(stat, score, cleared), () => { $('#back').disabled = true; },
+      { best: (state.best && state.best.runner) || 0 });
   }
-  function finishTraining(stat, score) {
+  function finishTraining(stat, score, cleared) {
     const { state: s, result } = S.train(state, stat, score);
     const mr = S.resolveMission(s, { type: 'train', stat, score: result.score });
-    state = mr.state; save();
+    state = mr.state;
     const notes = [];
+    if (typeof cleared === 'number') {
+      const b = S.recordBest(state, cleared); state = b.state;
+      notes.push(b.isNew ? `🏅 신기록! 장애물 ${cleared}개 (이전 ${b.prev}개)` : `장애물 ${cleared}개 · 최고 기록 ${b.prev}개`);
+    }
+    save();
     if (result.repeatMult < 1) notes.push(`같은 훈련 연속이라 효율 ×${result.repeatMult}`);
     render(`
       <div class="card" style="text-align:center">

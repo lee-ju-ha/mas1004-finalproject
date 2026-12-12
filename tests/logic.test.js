@@ -289,3 +289,11 @@ test('게임 안내창: 경험치·경기 효과를 포지션별로 설명', () 
   assert.strictEqual(L.fatigueMult(40), 0.8);
   assert.strictEqual(L.fatigueMult(70), 0.5);
 });
+
+test('체력 단련(무한 러너) 점수: 장애물 하나 5점, 10개부터 50점', () => {
+  assert.strictEqual(L.runnerScore(0), 0);
+  assert.strictEqual(L.runnerScore(3), 15);
+  assert.strictEqual(L.runnerScore(10), 50);
+  assert.strictEqual(L.runnerScore(37), 50);
+  assert.strictEqual(L.baseXp(L.runnerScore(37)), 10); // 경험치는 최대 10
+});

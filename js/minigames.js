@@ -263,7 +263,7 @@
   // ---------- 4. 땅볼 처리: 두더지잡기 ----------
   // 3x3 구멍에서 공이 튀어 오르면 해당 키(Q W E / A S D / Z X C)를 눌러 잡는다.
   function grounder(level, N = TOTAL, pro = false) {
-    const show = (1000 + (level - 1) * 40) * (pro ? 0.7 : 1); // 레벨이 높을수록 오래 보임
+    const show = (850 + (level - 1) * 35) * (pro ? 0.7 : 1); // 레벨이 높을수록 오래 보임 (12/12 더 짧게)
     const CODES = ['KeyQ', 'KeyW', 'KeyE', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'KeyC'];
     const NUM = ['Numpad7', 'Numpad8', 'Numpad9', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad1', 'Numpad2', 'Numpad3'];
     const LABEL = ['Q', 'W', 'E', 'A', 'S', 'D', 'Z', 'X', 'C'];
@@ -285,7 +285,7 @@
         if (hole === null) res = { ok: false, label: '빠졌다!', until: now + 650 };
         else if (hole !== c.hole) res = { ok: false, label: '엉뚱한 곳!', until: now + 650 };
         else {
-          const quick = now - c.t0 < show * 0.45;
+          const quick = now - c.t0 < show * 0.4;
           pts = quick ? 10 : 7;
           res = { ok: true, label: quick ? '빠른 캐치!' : '잡았다!', until: now + 650 };
           this.fx.burst(cx(hole), cy(hole) - 8, '#ffd23f', 14, 0.11);
@@ -293,7 +293,7 @@
         }
         results.push({ ok: pts > 0, pts });
         snap = { hole: hole === null ? c.hole : hole, ok: pts > 0, until: now + 380 };
-        next = now + 650;
+        next = now + 520;
         if (results.length >= N) this.doneAt = now + 700;
       },
       press(hole, now) { if (cur && now >= cur.t0) this.judge(now, hole); },
@@ -338,11 +338,11 @@
   // ---------- 5. 뜬공 처리: 야구공만 골라 받기 ----------
   // 위에서 야구공, 캔, 새똥이 떨어진다. ← → 키로 글러브를 움직여 야구공만 받는다.
   function flyball(level, N = TOTAL, pro = false) {
-    const BALLS = N, gloveY = 236, gloveW = 56 + level * 3 - (pro ? 12 : 0), keySpeed = 0.42 + level * 0.01;
-    const fall = (0.12 + 0.004 * (10 - level)) * (pro ? 1.35 : 1); // px/ms
+    const BALLS = N, gloveY = 236, gloveW = 46 + level * 3 - (pro ? 10 : 0), keySpeed = 0.42 + level * 0.01;
+    const fall = (0.14 + 0.005 * (10 - level)) * (pro ? 1.3 : 1); // px/ms (12/12 더 빠르게)
     const queue = [];
     for (let i = 0; i < BALLS; i++) queue.push('ball');
-    for (let i = 0; i < (N >= 5 ? 7 : 2); i++) queue.push(i % 2 ? 'can' : 'poop');
+    for (let i = 0; i < (N >= 5 ? 9 : 2); i++) queue.push(i % 2 ? 'can' : 'poop');
     for (let i = queue.length - 1; i > 0; i--) { const j = randInt(0, i); [queue[i], queue[j]] = [queue[j], queue[i]]; }
     if (queue[0] !== 'ball') { const k = queue.indexOf('ball'); [queue[0], queue[k]] = [queue[k], queue[0]]; }
     let items = [], spawned = 0, next = 0, results = [], junk = 0, glove = W / 2, res = null, facing = 1, step = 0;
@@ -360,7 +360,7 @@
         if (spawned < queue.length && now > next) {
           const kind = queue[spawned++], x = rand(30, W - 30);
           items.push({ kind, x, y: kind === 'poop' ? 62 : 34, spin: rand(0, 6), v: fall * rand(0.9, 1.25), bird: kind === 'poop' ? now : null });
-          next = now + rand(650, 1000) - level * 15;
+          next = now + rand(520, 860) - level * 12;
         }
         for (const it of items) {
           it.y += it.v * dt;
@@ -405,9 +405,11 @@
     };
   }
 
-  // ---------- 6. 체력 단련: 장애물 러너 ----------
+  // ---------- 6. 체력 단련: 장애물 러너 (12/12부터 무한: 처음 걸려 넘어질 때까지) ----------
   // 선수가 계속 달리고, 다가오는 장애물을 스페이스바(↑, 클릭)로 뛰어넘는다. 점프마다 체력이 줄어든다.
-  function runner(level, N = TOTAL, pro = false) {
+  // 넘을수록 빨라진다. 점수는 GameLogic.runnerScore(넘은 개수) (10개면 50점), opts.best는 최고 기록 표시용
+  function runner(level, N = TOTAL, pro = false, opts = {}) {
+    const best = opts.best || 0, runnerScore = n => root.GameLogic.runnerScore(n);
     const groundY = 264, px = 96, speed = 0.34 - level * 0.012, gravity = 0.003, jumpV = -0.7;
     const JUMP_COST = 30, RECOVER = 0.012 + level * 0.001;
     const KINDS = [{ name: '허들', w: 18, h: 34 }, { name: '베이스', w: 30, h: 14 }, { name: '타이어', w: 26, h: 26 }];
@@ -416,7 +418,8 @@
     const STAND_H = 70, DUCK_H = 50;
     const input = mover();
     let duckUntil = 0;
-    let y = 0, vy = 0, sta = 100, tired = 0, obs = [], spawned = 0, next = 0, results = [], res = null, dist = 0, stumble = 0, airborne = false;
+    let y = 0, vy = 0, sta = 100, tired = 0, obs = [], spawned = 0, next = 0, results = [], res = null, dist = 0, stumble = 0, airborne = false, cleared = 0;
+    const pace = () => 1 + Math.min(0.9, cleared * 0.035); // 넘을수록 빨라짐
     return {
       title: '체력 단련', help: '땅에 있는 장애물은 ↑(스페이스바)로 점프, 날아오는 공은 ↓로 숙이기!',
       input,
@@ -430,35 +433,38 @@
       },
       key(k, now) { if (k === 'ArrowUp') this.action(now); },
       update(dt, now) {
-        dist += speed * dt;
+        const sp = speed * pace();
+        dist += sp * dt;
         sta = Math.min(100, sta + RECOVER * dt);
         if (y < 0 || vy < 0) { vy += gravity * dt; y += vy * dt; if (y >= 0) { y = 0; vy = 0; } }
         if (airborne && y === 0) { airborne = false; this.fx.dust(px, groundY, 8); }
-        if (spawned < N && now > next) {
+        if (!this.doneAt && now > next) {
           const k = spawned > 0 && Math.random() < 0.4 ? HIGH : KINDS[randInt(0, KINDS.length - 1)];
           obs.push({ ...k, x: W + 20 }); spawned++;
-          next = now + rand(1300, 1900);
+          next = now + rand(1300, 1900) / pace();
         }
         for (const o of obs) {
-          o.x -= speed * dt;
+          o.x -= sp * dt;
           if (!o.done) {
             const overlap = o.x < px + 12 && o.x + o.w > px - 12;
             const bodyTop = -y + (this.ducking(now) ? DUCK_H : STAND_H);
             const hit = o.high ? bodyTop > o.bottom + 2 && -y < o.bottom + o.h : -y < o.h - 2;
             if (overlap && hit) {
-              o.done = true; results.push({ ok: false, pts: 0 }); stumble = now + 500;
-              res = { ok: false, label: o.high ? '공에 맞았다!' : '걸려 넘어졌다!', until: now + 600 }; this.fx.dust(px + 10, groundY, 14);
-            } else if (o.x + o.w < px - 12) {
-              o.done = true; results.push({ ok: true, pts: 10 });
-              res = { ok: true, label: o.high ? '피했다!' : '넘었다!', until: now + 500 }; this.fx.pop('+10', px + 30, groundY - 90, '#ffd23f');
+              o.done = true; results.push({ ok: false, pts: 0 }); stumble = now + 5000;
+              res = { ok: false, label: o.high ? '공에 맞았다! 끝' : '걸려 넘어졌다! 끝', until: now + 1400 }; this.fx.dust(px + 10, groundY, 14);
+              if (!this.doneAt) this.doneAt = now + 1200; // 한 번 넘어지면 끝
+            } else if (o.x + o.w < px - 12 && !this.doneAt) {
+              o.done = true; cleared++; results.push({ ok: true, pts: 0, cleared });
+              res = { ok: true, label: cleared === best + 1 && best ? '최고 기록 돌파!' : o.high ? '피했다!' : '넘었다!', until: now + 500 };
+              this.fx.pop(cleared * 5 <= 50 ? '+5' : `${cleared}개`, px + 30, groundY - 90, '#ffd23f');
             }
           }
         }
         obs = obs.filter(o => o.x > -60);
-        if (!this.doneAt && spawned >= N && obs.every(o => o.done)) this.doneAt = now + 600;
       },
+      cleared() { return cleared; },
       results() { return results; },
-      score() { return sum(results); },
+      score() { return runnerScore(cleared); },
       draw(ctx, now) {
         A.sky(ctx); A.clouds(ctx, now + dist * 8, 60);
         A.stands(ctx, 76, 64, dist);
@@ -501,14 +507,15 @@
         A.rect(ctx, 52 + 3 * 12 - 2, 40, 2, 20, '#ffffff');
         if (now < tired) A.label(ctx, '헉헉... 숨 고르는 중', W / 2, 204, 24, '#ff8a95');
         if (res && now < res.until) A.label(ctx, res.label, W / 2, 170, 24, res.ok ? '#ffd23f' : '#ff8a95');
-        A.scoreboard(ctx, this.board || '체력 단련', pipsOf(results.map(r => r.ok), N), this.scoreText ?? this.score(), level);
+        A.text(ctx, `넘은 장애물 ${cleared}개${best ? ` · 최고 ${best}개` : ''}`, W - 12, 56, 12, '#fff', 'right');
+        A.scoreboard(ctx, this.board || '체력 단련 · 무한', [], this.scoreText ?? this.score(), level);
       },
     };
   }
 
   // ---------- 7. 블로킹 ----------
   function blocking(level, N = TOTAL, pro = false) {
-    const travel = 1100, bounceAt = 0.55, react = (520 + (level - 1) * 20) * (pro ? 0.75 : 1); // 레벨이 높을수록 반응 시간 여유
+    const travel = 950, bounceAt = 0.55, react = (430 + (level - 1) * 20) * (pro ? 0.8 : 1); // 레벨이 높을수록 반응 시간 여유
     const dirs = ['left', 'center', 'right'];
     const dirX = { left: W / 2 - 110, center: W / 2, right: W / 2 + 110 }, dirN = { left: -1, center: 0, right: 1 };
     let results = [], b = null, res = null, next = 0, pose = 'center', poseAt = 0;
@@ -516,7 +523,7 @@
       title: '블로킹 훈련', help: '원바운드 공이 튀는 방향으로! ← ↓ → 키 또는 화면 왼쪽/가운데/오른쪽 클릭',
       update(dt, now) {
         if ((!b || b.done) && results.length < N && now > next) {
-          b = { dir: dirs[randInt(0, 2)], t0: now, fake: pro ? rand(-70, 70) : rand(-40, 40) };
+          b = { dir: dirs[randInt(0, 2)], t0: now, fake: pro ? rand(-80, 80) : rand(-65, 65) };
           b.bounceT = b.t0 + travel * bounceAt; b.end = b.bounceT + react;
           pose = 'center';
         }
@@ -528,7 +535,7 @@
         res = { ok: success, label: early ? '너무 빨랐다!' : success ? '블로킹 성공!' : '뒤로 빠졌다!', until: now + 700 };
         if (success) { this.fx.burst(dirX[pose], 236, '#ffd23f', 16, 0.12); this.fx.dust(dirX[pose], 270, 10); this.fx.pop('+10', dirX[pose], 170, '#ffd23f'); }
         b.done = true; b.doneAt = now;
-        next = now + 900;
+        next = now + 750;
         if (results.length >= N) this.doneAt = now + 800;
       },
       press(dir, now) {
@@ -650,11 +657,11 @@
       if (g.doneAt && now >= g.doneAt && !ended) {
         ended = true; g.done = true; cleanup();
         const score = Math.round(Math.max(0, Math.min(50, g.score())) * 10) / 10;
-        if (opts.quick) { setTimeout(() => onDone(score, g.results()), 250); return; }
+        if (opts.quick) { setTimeout(() => onDone(score, g.results(), g.cleared ? g.cleared() : null), 250); return; }
         const t0 = performance.now();
         const fade = t => { const k = Math.min(1, (t - t0) / 250); render(t, null, () => finalCard(score, k)); if (k < 1) requestAnimationFrame(fade); };
         requestAnimationFrame(fade);
-        setTimeout(() => onDone(score, g.results()), 900);
+        setTimeout(() => onDone(score, g.results(), g.cleared ? g.cleared() : null), 900);
         return;
       }
       raf = requestAnimationFrame(frame);
@@ -670,7 +677,7 @@
     batting: ['공이 홈플레이트에 닿는 순간 스페이스바 또는 클릭으로 스윙해요.', '직구, 체인지업(늦게 들어옴), 커브(마지막에 뚝 떨어짐)가 섞여 와요.', '홈런 10점 · 안타 5점 · 헛스윙/루킹 0점', '파울은 0점이지만 기회를 한 번 더 줘요.'],
     grounder: ['공이 튀어나온 구멍의 키(Q W E / A S D / Z X C)를 누르거나 그 구멍을 클릭해요.', '빨리 잡으면 10점 · 늦게 잡으면 7점 · 놓치거나 다른 키 0점'],
     flyball: ['← → 키 또는 마우스로 글러브를 움직여 떨어지는 야구공을 받아요.', '야구공 10점 · 캔이나 새똥을 받으면 -5점'],
-    runner: ['땅에 있는 장애물은 ↑ 또는 스페이스바로 점프해요. (화면 위쪽 터치)', '머리 높이로 날아오는 공은 ↓를 누르고 있으면 숙여서 피해요. (화면 아래쪽 터치)', '점프할 때마다 체력이 줄어요. 숙이기는 체력이 들지 않아요. 장애물 하나를 넘거나 피할 때마다 10점'],
+    runner: ['땅에 있는 장애물은 ↑ 또는 스페이스바로 점프해요. (화면 위쪽 터치)', '머리 높이로 날아오는 공은 ↓를 누르고 있으면 숙여서 피해요. (화면 아래쪽 터치)', '점프할 때마다 체력이 줄어요. 숙이기는 체력이 들지 않아요.', '한 번 걸려 넘어질 때까지 계속 달려요! 갈수록 빨라져요.', '장애물 하나에 5점 (10개면 50점 만점) · 최고 기록에 도전!'],
     blocking: ['원바운드 공이 튀는 방향으로 ← ↓ → 키 또는 화면 왼쪽·가운데·오른쪽을 클릭해요.', '바운드되기 전에 누르면 실패예요. 막으면 10점'],
   };
   function info(type) { const g = GAMES[type](1); return { title: g.title, help: g.help, rules: RULES[type] || [g.help] }; }

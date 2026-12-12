@@ -431,6 +431,9 @@
     return msgs.join(' ');
   }
 
+  // 체력 단련(무한 러너) 점수: 넘은 장애물 하나에 5점, 10개부터 50점 만점 → 경험치 최대 10
+  function runnerScore(cleared) { return clamp(Math.floor(cleared || 0) * 5, 0, RULES.MAX_SCORE); }
+
   // ---------- 트라이아웃: 시작할 때 미니게임 7종을 모두 해 보고 포지션 고르기 ----------
   // 순서: 투수(구속·제구) → 포수(블로킹) → 내야수(땅볼) → 외야수(뜬공) → 공통(타격·체력)
   const TRYOUT_ORDER = ['velo', 'control', 'blocking', 'grounder', 'flyball', 'batting', 'stamina'];
@@ -474,7 +477,7 @@
   }
 
   const Logic = {
-    TRYOUT_ORDER, POSITION_ORDER, recommendPosition, campGuide,
+    TRYOUT_ORDER, POSITION_ORDER, recommendPosition, campGuide, runnerScore,
     startLiveGame, nextPlay, applyPlay, autoResult, finishLiveGame, liveSummary,
     RULES, TOTAL_DAYS, levelFromXp, DAY_NAMES, clamp, newPlayer, weekOf, dayOfWeek, isRestDay, isCampOver,
     baseXp, fatigueMult, applyTraining, restAndLevelUp, simulateOpeningGame, fallbackCommentary,
