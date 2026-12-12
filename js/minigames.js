@@ -16,13 +16,22 @@
   // ---------- 1. 구속: 파워 게이지 ----------
   function velo(level, N = TOTAL, pro = false) {
     const speed = 1.4 - level * 0.07; // 초당 왕복 정도
-    let phase = 0, results = [], flash = null, best = 0;
+    // 12/12 불규칙한 움직임: 일정 시간마다 속도가 갑자기 빨라지거나 느려지고, 가끔 멈칫한다 (레벨이 높으면 조금 덜 요동침)
+    const wild = Math.max(0.5, 1 - (level - 1) * 0.05);
+    let phase = 0, results = [], flash = null, best = 0, mult = 1, nextShift = 0;
     const kmhOf = v => Math.round(118 + v * 0.27 + level * 1.5);
     return {
       title: '구속 훈련', help: '게이지가 맨 위(MAX)에 왔을 때 스페이스바 또는 클릭!',
       update(dt, now) {
         if (flash && now > flash.until) flash = null;
-        if (!flash) phase += dt / 1000 * speed;
+        if (now > nextShift) {
+          const r = Math.random();
+          if (r < 0.18) { mult = 0.08; nextShift = now + rand(120, 260); }                 // 멈칫
+          else if (r < 0.55) { mult = 1 + rand(0.6, 1.3) * wild; nextShift = now + rand(250, 600); } // 갑자기 빨라짐
+          else if (r < 0.75) { mult = 1 - rand(0.3, 0.5) * wild; nextShift = now + rand(300, 700); } // 느려짐
+          else { mult = 1; nextShift = now + rand(300, 800); }
+        }
+        if (!flash) phase += dt / 1000 * speed * mult;
         if (flash && !flash.hit && now - flash.start > 330) {
           flash.hit = true;
           this.fx.burst(418, 196, '#ffffff', 10, 0.1);
@@ -672,7 +681,7 @@
 
   // 시작 전 화면에 보여 줄 규칙 (조작 · 점수)
   const RULES = {
-    velo: ['게이지가 오르내려요. 맨 위(MAX)에 가까울 때 스페이스바 또는 클릭으로 던져요.', '게이지 높이만큼 점수를 받아요. (1구 최대 10점)'],
+    velo: ['게이지가 오르내려요. 맨 위(MAX)에 가까울 때 스페이스바 또는 클릭으로 던져요.', '게이지가 갑자기 빨라지거나 멈칫해요. 끝까지 보고 던지세요!', '게이지 높이만큼 점수를 받아요. (1구 최대 10점)'],
     control: ['조준점이 스트라이크존 위를 움직여요. 빛나는 목표 칸에 들어왔을 때 스페이스바 또는 클릭!', '공 하나당 5초 안에 던져야 해요. 시간이 지나면 볼(0점)!', '목표 칸 10점 · 바로 옆 칸 5점 · 다른 스트라이크 2.5점 · 볼 0점'],
     batting: ['공이 홈플레이트에 닿는 순간 스페이스바 또는 클릭으로 스윙해요.', '직구, 체인지업(늦게 들어옴), 커브(마지막에 뚝 떨어짐)가 섞여 와요.', '홈런 10점 · 안타 5점 · 헛스윙/루킹 0점', '파울은 0점이지만 기회를 한 번 더 줘요.'],
     grounder: ['공이 튀어나온 구멍의 키(Q W E / A S D / Z X C)를 누르거나 그 구멍을 클릭해요.', '빨리 잡으면 10점 · 늦게 잡으면 7점 · 놓치거나 다른 키 0점'],

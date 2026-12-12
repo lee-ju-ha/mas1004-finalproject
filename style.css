@@ -189,3 +189,6 @@ ul.retired li { margin: 6px 0; }
 .mission-fail { opacity: .85; }
 .cheer-tag { background: #ffe0e6; color: #c8102e; }
 label.check { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-family: inherit; font-weight: 400; cursor: pointer; }
+.gear-list { display: grid; gap: 6px; }
+.gear { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border: 2px dashed var(--line); }
+.gear.owned { border-style: solid; border-color: #d4a017; background: rgba(255, 210, 63, 0.12); }

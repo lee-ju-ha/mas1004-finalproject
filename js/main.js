@@ -210,9 +210,11 @@
       <div class="card wallet">
         <div class="wallet-row"><span class="coin">🪙 ${state.coins} 코인</span><span>📣 치어리더 ${state.items.cheer}장</span></div>
         ${state.mission && state.mission.accepted ? `<p class="sub" style="margin:6px 0 0">진행 중인 미션: <b style="display:inline">${esc(state.mission.goal)}</b> (+${state.mission.reward}코인)</p>` : ''}
-        <div class="row" style="margin-top:8px"><button class="btn" id="buyCheer" ${state.coins < S.ECON.CHEER_PRICE ? 'disabled' : ''}>📣 치어리더 부르기 (${S.ECON.CHEER_PRICE}코인)</button>
-          <button class="btn ghost" id="rest" ${S.canRest(state) ? '' : 'disabled'}>😴 휴식하기 (+${S.ECON.REST_COINS}코인)</button></div>
-        ${S.canRest(state) ? '' : '<p class="sub" style="margin:4px 0 0">방금 쉬었어요. 훈련이나 경기를 한 뒤에 다시 쉴 수 있어요.</p>'}
+        <div class="row" style="margin-top:8px"><button class="btn" id="buyCheer" ${state.coins < S.ECON.CHEER_PRICE ? 'disabled' : ''}>📣 치어리더 부르기 (${S.ECON.CHEER_PRICE}코인)</button></div>
+        <p class="sub" style="margin:10px 0 4px">✨ 장비 (한 번 사면 경기마다 계속 효과)</p>
+        <div class="gear-list">${S.gearFor(state.position).map(id => { const g = S.GEAR[id], have = state.gear[id];
+          return `<div class="gear${have ? ' owned' : ''}"><span>${g.icon} <b style="display:inline">${g.name}</b><br><small class="sub">${esc(g.desc(state.position))}</small></span>
+            ${have ? '<span class="tag">보유 중</span>' : `<button class="btn small" data-gear="${id}" ${state.coins < g.price ? 'disabled' : ''}>${g.price}코인</button>`}</div>`; }).join('')}</div>
       </div>
       ${S.canRetire(state) ? `<div class="card" style="text-align:center"><h2 style="margin-top:0">🏆 모든 능력치 만렙!</h2>
         <p class="sub" style="margin:0 0 10px">경기를 더 해도 되고, 만족스러우면 은퇴해서 ${state.number}번을 ${team(state.team)} 영구결번으로 남길 수 있어요. 은퇴하면 이 선수로는 더 못 뛰어요.</p>
@@ -235,7 +237,9 @@
         <button class="btn ghost small" id="retiredList">영구결번</button>
         <button class="btn ghost small" id="quit">처음으로</button></div>`);
     $('#play').onclick = matchIntro;
-    $('#rest').onclick = () => { state = S.rest(state); save(); hubScreen(`푹 쉬었어요. +${S.ECON.REST_COINS}코인!`); };
+    app.querySelectorAll('[data-gear]').forEach(b => b.onclick = () => {
+      state = S.buyGear(state, b.dataset.gear); save(); hubScreen(`✨ ${S.GEAR[b.dataset.gear].name}를 샀어요! 이제 경기마다 효과가 있어요.`);
+    });
     $('#buyCheer').onclick = () => { state = S.buyCheer(state); save(); hubScreen('📣 치어리더를 불렀어요! 경기 시작 전에 쓸 수 있어요.'); };
     $('#retiredList').onclick = () => showRetired(state.team);
     if ($('#retire')) $('#retire').onclick = () => {
@@ -293,7 +297,7 @@
     back.innerHTML = `<div class="card modal" role="dialog" aria-modal="true" aria-label="게임 안내">
       <h2>게임 안내</h2>
       <p class="sub" style="margin:0 0 6px">훈련과 경기를 자유롭게 골라요. ${S.REPORT_EVERY}경기마다 코치의 시즌 리포트가 나와요.</p>
-      ${L.campGuide(state.position).concat([S.economyGuide()]).map(g => `<b>${g.title}</b><ul class="guide">${g.items.map(i => `<li>${i}</li>`).join('')}</ul>`).join('')}
+      ${L.campGuide(state.position).concat([S.economyGuide(state.position)]).map(g => `<b>${g.title}</b><ul class="guide">${g.items.map(i => `<li>${i}</li>`).join('')}</ul>`).join('')}
       <button class="btn orange" id="guideOk">알겠어요!</button></div>`;
     document.body.appendChild(back);
     back.querySelector('#guideOk').onclick = () => { back.remove(); if (onClose) onClose(); };
@@ -403,10 +407,8 @@
   function minigameScreen(stat) {
     const type = STATS[stat].game, level = state.levels[stat], meta = Minigames.info(type);
     render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta, `경험치 ${state.xp[stat]} / ${L.RULES.MAX_XP}`,
-      `<button class="btn ghost small" id="back">다른 것 하기</button>
-        <button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button>`));
+      `<button class="btn ghost small" id="back">다른 것 하기</button>`));
     $('#back').onclick = hubScreen;
-    $('#skip').onclick = () => finishTraining(stat, 35);
     bindStage(type, level, (score, cleared) => finishTraining(stat, score, cleared), () => { $('#back').disabled = true; },
       { best: (state.best && state.best.runner) || 0 });
   }
@@ -444,6 +446,7 @@
           : `타석마다 타격 1번(파울은 2번까지 다시), 수비 기회마다 ${STATS[st[1]].training} 1번을 해요. 경험치가 높을수록 공이 느리고 판정이 넓어져요.`}</p>
         <p class="sub" style="margin:6px 0 0">9회까지 동점이면 12회까지 연장, 그래도 같으면 무승부예요.</p></div>
       ${state.mission && state.mission.accepted && state.mission.scope === 'game' ? `<div class="card"><b>🎯 미션: ${esc(state.mission.goal)}</b><p class="sub" style="margin:4px 0 0">성공하면 +${state.mission.reward}코인</p></div>` : ''}
+      ${(g => g.length ? `<div class="card"><b>✨ 장착한 장비</b><p class="sub" style="margin:4px 0 0">${g.map(id => `${S.GEAR[id].icon} ${S.GEAR[id].name} (${esc(S.GEAR[id].desc(state.position))})`).join(' · ')}</p></div>` : '')(S.gearFor(state.position).filter(id => state.gear[id]))}
       <div class="card"><b>📣 치어리더 ${state.items.cheer}장</b>
         ${state.items.cheer ? `<label class="check"><input type="checkbox" id="cheer"> 이번 경기에 치어리더 부르기 (모든 능력 +${S.ECON.CHEER_BOOST}레벨, 1장 사용)</label>`
           : `<p class="sub" style="margin:4px 0 0">메인에서 ${S.ECON.CHEER_PRICE}코인으로 부를 수 있어요. 쓰면 그 경기 동안 모든 능력이 올라가요.</p>`}</div>
@@ -468,7 +471,6 @@
         <div class="overlay" id="ov"><div class="big">플레이볼!</div>${rulesHtml(Minigames.info(lastGame).rules, '경기는 한 번씩만! 훈련보다 빠르고 어려워요.')}<button class="btn orange" id="start">첫 ${live.kind === 'pitcher' ? '타자 상대' : '플레이'} 시작</button></div>
         <div class="overlay" id="msg" style="display:none"><div class="big" id="msgText"></div><p id="msgSub" style="margin:0;white-space:pre-line;max-width:90%"></p></div>
       </div>
-      <div class="row"><button class="btn ghost small" id="autoRest">남은 경기 자동 진행</button></div>
       <div class="card"><b>경기 기록</b><ol class="log" id="plays"></ol></div>`);
     const cv = blankCanvas();
     const head = () => {
@@ -493,7 +495,7 @@
       lastGame = spec.game;
       current = Minigames.run(spec.game, cv, spec.level, (score, results) => {
         current = null;
-        if (finished || live.done) return; // '남은 경기 자동 진행'으로 이미 끝난 경기
+        if (finished || live.done) return;
         showMsg(play(spec, (results && results[0]) || { pts: 0, kind: 'miss' }), step);
       }, { rounds: 1, quick: true, board: spec.title, pro: true, slow: 0.75, scoreText: S.liveScoreText(board, live) });
     }
@@ -509,11 +511,6 @@
     }
     head();
     $('#start').onclick = () => { $('#ov').remove(); step(); };
-    $('#autoRest').onclick = () => {
-      stopGame();
-      while (!live.done) { const sp = L.nextPlay(live); play(sp, sp.auto ? null : L.autoResult(sp)); }
-      end();
-    };
   }
 
   // ---------- 경기 후: 이닝별 점수판 + 오늘의 닮은꼴 KBO 선수(AI 이유) ----------
