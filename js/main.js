@@ -206,7 +206,22 @@
         <p class="sub" style="margin:0">승률 ${S.winRate(rec)} · ${(x => `${x.label} ${x.value}`)(S.rateStat(state.games, state.position))} · 다음 시즌 리포트까지 ${S.REPORT_EVERY - (state.games.length % S.REPORT_EVERY)}경기</p>
       </div>
       ${note ? `<div class="card notice">${esc(note)}</div>` : ''}
+      <div class="card">
+        <h2 style="margin-top:0">⚾ 다음 경기: vs ${team(state.nextOpp)}</h2>
+        <p class="sub" style="margin:0 0 10px">${state.games.length + 1}번째 경기 · 모든 ${state.position === 'pitcher' ? '타자와의 승부' : '타석과 수비'}를 직접 해요.</p>
+        <button class="btn orange" id="play">경기하기</button>
+      </div>
+      ${state.games.length ? `<div class="card"><b>최근 경기</b><ol class="log">
+        ${state.games.slice(-5).reverse().map(g => `<li>${g.no}번째 · vs ${team(g.opp)} ${g.us}:${g.them} ${S.RESULT_LABEL[g.result]} · ${esc(g.line)}${g.look ? ` · 닮은꼴 ${esc(g.look)}` : ''}</li>`).join('')}</ol></div>` : ''}
       <div class="card">${stats.map(statBlock).join('')}</div>
+      ${S.canRetire(state) ? `<div class="card" style="text-align:center"><h2 style="margin-top:0">🏆 모든 능력치 만렙!</h2>
+        <p class="sub" style="margin:0 0 10px">경기를 더 해도 되고, 만족스러우면 은퇴해서 ${state.number}번을 ${team(state.team)} 영구결번으로 남길 수 있어요. 은퇴하면 이 선수로는 더 못 뛰어요.</p>
+        <button class="btn" id="retire">은퇴하기</button></div>` : ''}
+      <div class="card">
+        <h2 style="margin-top:0">🏋️ 훈련하기</h2>
+        <p class="sub" style="margin:0 0 10px">미니게임 점수만큼 경험치가 쌓이고, 경험치가 높을수록 경기가 쉬워져요.</p>
+        <div class="train-btns">${stats.map(s => `<button class="btn" data-stat="${s}">${STATS[s].icon} ${STATS[s].training}</button>`).join('')}</div>
+      </div>
       <div class="card wallet">
         <div class="wallet-row"><span class="coin">🪙 ${state.coins} 코인</span></div>
         ${state.mission && state.mission.accepted ? `<p class="sub" style="margin:6px 0 0">진행 중인 미션: <b style="display:inline">${esc(state.mission.goal)}</b> (+${state.mission.reward}코인)</p>` : ''}
@@ -215,21 +230,6 @@
           return `<div class="gear${n ? ' owned' : ''}"><span>${g.icon} <b style="display:inline">${g.name}</b> <small class="sub">${n ? `${n}개 보유` : ''}</small><br><small class="sub">${esc(g.desc(state.position))}</small></span>
             <button class="btn small" data-buy="${id}" ${state.coins < g.price ? 'disabled' : ''}>${g.price}코인</button></div>`; }).join('')}</div>
       </div>
-      ${S.canRetire(state) ? `<div class="card" style="text-align:center"><h2 style="margin-top:0">🏆 모든 능력치 만렙!</h2>
-        <p class="sub" style="margin:0 0 10px">경기를 더 해도 되고, 만족스러우면 은퇴해서 ${state.number}번을 ${team(state.team)} 영구결번으로 남길 수 있어요. 은퇴하면 이 선수로는 더 못 뛰어요.</p>
-        <button class="btn" id="retire">은퇴하기</button></div>` : ''}
-      <div class="card">
-        <h2 style="margin-top:0">⚾ 다음 경기: vs ${team(state.nextOpp)}</h2>
-        <p class="sub" style="margin:0 0 10px">${state.games.length + 1}번째 경기 · 모든 ${state.position === 'pitcher' ? '타자와의 승부' : '타석과 수비'}를 직접 해요.</p>
-        <button class="btn orange" id="play">경기하기</button>
-      </div>
-      <div class="card">
-        <h2 style="margin-top:0">🏋️ 훈련하기</h2>
-        <p class="sub" style="margin:0 0 10px">미니게임 점수만큼 경험치가 쌓이고, 경험치가 높을수록 경기가 쉬워져요.</p>
-        <div class="train-btns">${stats.map(s => `<button class="btn" data-stat="${s}">${STATS[s].icon} ${STATS[s].training}</button>`).join('')}</div>
-      </div>
-      ${state.games.length ? `<div class="card"><b>최근 경기</b><ol class="log">
-        ${state.games.slice(-5).reverse().map(g => `<li>${g.no}번째 · vs ${team(g.opp)} ${g.us}:${g.them} ${S.RESULT_LABEL[g.result]} · ${esc(g.line)}${g.look ? ` · 닮은꼴 ${esc(g.look)}` : ''}</li>`).join('')}</ol></div>` : ''}
       <div class="card" id="league" style="display:none"></div>
       <div class="row"><button class="btn ghost small" id="guide">게임 안내 보기</button>
         ${state.reports.length ? '<button class="btn ghost small" id="lastReport">지난 시즌 리포트</button>' : ''}
