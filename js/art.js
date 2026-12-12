@@ -6,6 +6,9 @@
   const RED = '#c8102e', RED_D = '#8e0b20';
   let TEAM = RED, TEAM_D = RED_D; // 우리 선수 헬멧·모자·유니폼 포인트 색 (고른 구단 색으로 바꿈)
   function setTeamColor(main, dark) { TEAM = main || RED; TEAM_D = dark || RED_D; }
+  // 치어리더 아이템을 쓴 경기: 관중석에 내 등번호 카드섹션 + 치어리더 2명 (null이면 없음)
+  let CHEER = null;
+  function setCheer(number) { CHEER = Number.isInteger(number) ? number : null; }
   const SKIN = '#f2c79b', SKIN_D = '#d9a676', INK = '#1b1f2a';
   const FONT = 'Galmuri11, "Noto Sans KR", sans-serif';
   const q = v => Math.round(v / 2);
@@ -157,6 +160,34 @@
     }
     fillP(ctx, '#2d6a3e', 0, Y + Hh - 4, PW, 3);
     fillP(ctx, '#e8c547', 0, Y + Hh - 1, PW, 1);
+    if (CHEER !== null) cheerSection(ctx, Y, Hh);
+  }
+  // 3x5 숫자 글꼴 (카드섹션용)
+  const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001',
+    '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
+  function cheerSection(ctx, Y, Hh) {
+    const t = typeof performance !== 'undefined' ? performance.now() : 0;
+    const digits = String(CHEER).split('').map(Number), cell = Math.max(2, Math.min(3, Math.floor((Hh - 8) / 6)));
+    const w = (digits.length * 4 - 1) * cell + 4, h = 5 * cell + 4, x0 = Math.round(PW / 2 - w / 2), y0 = Y + Math.max(2, Math.round((Hh - 4 - h) / 2));
+    const flip = Math.floor(t / 600) % 2; // 카드가 번쩍번쩍
+    fillP(ctx, '#ffffff', x0, y0, w, h);
+    digits.forEach((d, i) => {
+      for (let k = 0; k < 15; k++) if (DIGITS[d][k] === '1')
+        fillP(ctx, flip && (k + i) % 4 === 0 ? TEAM_D : TEAM, x0 + 2 + (i * 4 + (k % 3)) * cell, y0 + 2 + Math.floor(k / 3) * cell, cell, cell);
+    });
+    // 치어리더 두 명 (카드섹션 양옆, 응원 동작)
+    const up = Math.floor(t / 250) % 2;
+    [x0 - 10, x0 + w + 5].forEach((cx, j) => cheerleader(ctx, cx, Y + Hh - 4, (up + j) % 2));
+  }
+  function cheerleader(ctx, x, foot, up) {
+    const y = foot - 12;
+    fillP(ctx, '#3a2414', x, y, 5, 2);             // 머리카락
+    fillP(ctx, '#f2c9a0', x + 1, y + 2, 3, 2);     // 얼굴
+    fillP(ctx, TEAM, x, y + 4, 5, 4);              // 상의
+    fillP(ctx, '#ffffff', x, y + 8, 5, 2);         // 치마
+    fillP(ctx, '#f2c9a0', x + 1, y + 10, 1, 2); fillP(ctx, '#f2c9a0', x + 3, y + 10, 1, 2); // 다리
+    const py = up ? y - 2 : y + 4;                 // 폼폼
+    fillP(ctx, '#ffd23f', x - 2, py, 2, 2); fillP(ctx, '#ffd23f', x + 5, py, 2, 2);
   }
   function grass(ctx, y, h, stripe, scroll) {
     const Y = q(y), Hh = q(h), st = Math.max(4, q(stripe || 36)), off = Math.round(q(scroll || 0));
@@ -376,7 +407,7 @@
   if (root.document && document.fonts && document.fonts.load) document.fonts.load(`700 12px Galmuri11`).catch(() => {});
 
   root.GameArt = {
-    W, H, PW, PH, RED, INK, setTeamColor, q, begin, flush, text, label, rect, frame, line, ellipse, ring, poly,
+    W, H, PW, PH, RED, INK, setTeamColor, setCheer, q, begin, flush, text, label, rect, frame, line, ellipse, ring, poly,
     sprite, stamp, sky, clouds, stands, grass, dirt, shadow, scoreboard, ball, trail, glove, bird, can, poop,
     player, catcher, createFx, seeded, fillP, lineP,
   };

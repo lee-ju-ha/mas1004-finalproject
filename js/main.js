@@ -21,7 +21,7 @@
   function saveLegacy(l) { try { localStorage.setItem(LEGACY_KEY, JSON.stringify(l)); } catch (e) {} }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
   function stopGame() { if (current) { current.stop(); current = null; } }
-  function render(html) { stopGame(); app.innerHTML = html; window.scrollTo(0, 0); }
+  function render(html) { stopGame(); GameArt.setCheer(null); app.innerHTML = html; window.scrollTo(0, 0); }
   const $ = sel => app.querySelector(sel);
   const team = id => S.teamById(id).name;
   const teamColor = id => GameArt.setTeamColor(...S.TEAM_COLORS[id]); // 우리 선수 헬멧·유니폼을 구단 색으로
@@ -470,6 +470,7 @@
         <div class="overlay" id="msg" style="display:none"><div class="big" id="msgText"></div><p id="msgSub" style="margin:0;white-space:pre-line;max-width:90%"></p></div>
       </div>
       <div class="card"><b>경기 기록</b><ol class="log" id="plays"></ol></div>`);
+    if ((setup.items || []).includes('cheer')) GameArt.setCheer(state.number); // 관중석 등번호 카드섹션
     const cv = blankCanvas();
     const head = () => {
       $('#sum').textContent = L.liveSummary(live);
