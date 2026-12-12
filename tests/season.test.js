@@ -247,20 +247,20 @@ test('코인: 경기로 벌고, 치어리더로 씀 (예전 저장 이어하기)
   delete old.coins; delete old.items; delete old.mission; delete old.missionLog;
   let st = S.migrate(old);
   assert.strictEqual(st.coins, 0);
-  assert.deepStrictEqual(st.items, { cheer: 0 });
-  assert.deepStrictEqual(st.gear, {});
+  assert.deepStrictEqual(st.items, { cheer: 0, bat: 0, glove: 0, rosin: 0 });
   assert.strictEqual(S.rest, undefined); // 휴식 코인은 없앰 (12/12)
-  assert.throws(() => S.buyCheer(st));
-  st.coins = 60;
-  st = S.buyCheer(st);
+  assert.throws(() => S.buyItem(st, 'cheer'));
+  st.coins = 110;
+  st = S.buyItem(st, 'cheer');
   assert.strictEqual(st.coins, 10);
   assert.strictEqual(st.items.cheer, 1);
-  st.levels.batting = 9;
-  const r = S.useCheer(st);
+  st.levels.batting = 10;
+  const r = S.useItems(st, ['cheer']);
   assert.strictEqual(r.state.items.cheer, 0);
   assert.strictEqual(r.setup.levels.batting, 10); // 최대 레벨에서 멈춤
-  assert.strictEqual(r.setup.levels.grounder, st.levels.grounder + S.ECON.CHEER_BOOST);
+  assert.strictEqual(r.setup.levels.grounder, st.levels.grounder + 1);
   assert.strictEqual(st.items.cheer, 1); // 원래 상태는 그대로
+  assert.throws(() => S.useItems(r.state, ['cheer'])); // 다 씀
   const game = { kind: 'fielder', line: { pa: 4, ab: 4, hits: 2, hr: 0, doubles: 0, rbi: 1, bb: 0, k: 1, nicePlays: 0, errors: 0 }, events: [], rating: { label: '무난한 경기' } };
   const before = st.coins;
   st = S.recordGame(st, { result: 'W', usRuns: 3, themRuns: 1 }, game);
@@ -326,27 +326,32 @@ test('체력 단련 최고 기록', () => {
   r = S.recordBest(st, 12); assert.ok(r.isNew); assert.strictEqual(r.prev, 4);
 });
 
-test('골든 장비: 포지션별 종류, 한 번 사면 경기마다 해당 능력 +1', () => {
+test('골든 장비: 포지션별 종류, 50코인, 한 경기만 해당 능력 +1', () => {
   assert.deepStrictEqual(S.gearFor('infielder'), ['bat', 'glove']);
   assert.deepStrictEqual(S.gearFor('pitcher'), ['glove', 'rosin']);
+  assert.deepStrictEqual(S.itemsFor('pitcher'), ['cheer', 'glove', 'rosin']);
   let st = S.newCareer('주하', 'kia', 'catcher', null, 7);
-  assert.throws(() => S.buyGear(st, 'bat')); // 코인 부족
-  assert.throws(() => S.buyGear(st, 'rosin')); // 투수용
-  st.coins = 300; st.levels.batting = 10;
-  st = S.buyGear(S.buyGear(st, 'bat'), 'glove');
-  assert.strictEqual(st.coins, 300 - S.GEAR.bat.price - S.GEAR.glove.price);
-  assert.throws(() => S.buyGear(st, 'bat')); // 이미 있음
-  const set = S.matchSetup(st);
-  assert.strictEqual(set.levels.batting, 10); // 최대에서 멈춤
-  assert.strictEqual(set.levels.blocking, st.levels.blocking + 1);
-  assert.strictEqual(set.levels.stamina, st.levels.stamina);
-  assert.strictEqual(st.levels.blocking, 1); // 원래 능력은 그대로
+  assert.throws(() => S.buyItem(st, 'bat')); // 코인 부족
+  st.coins = 300;
+  assert.throws(() => S.buyItem(st, 'rosin')); // 투수용
+  st = S.buyItem(S.buyItem(S.buyItem(st, 'bat'), 'bat'), 'glove');
+  assert.strictEqual(st.coins, 150);
+  assert.strictEqual(st.items.bat, 2);
+  assert.strictEqual(S.matchSetup(st).levels.batting, 1); // 안 쓰면 그대로
+  const u = S.useItems(st, ['bat', 'glove']);
+  assert.strictEqual(u.setup.levels.batting, 2);
+  assert.strictEqual(u.setup.levels.blocking, 2);
+  assert.strictEqual(u.setup.levels.stamina, 1);
+  assert.deepStrictEqual([u.state.items.bat, u.state.items.glove], [1, 0]);
   let p = S.newCareer('주하', 'kia', 'pitcher', null, 7); p.coins = 300;
-  p = S.buyGear(S.buyGear(p, 'glove'), 'rosin');
-  const ps = S.matchSetup(p);
-  assert.strictEqual(ps.levels.velo, 2); assert.strictEqual(ps.levels.control, 2);
+  p = S.buyItem(S.buyItem(S.buyItem(p, 'glove'), 'rosin'), 'cheer');
+  const ps = S.useItems(p, ['glove', 'rosin', 'cheer']).setup;
+  assert.deepStrictEqual([ps.levels.velo, ps.levels.control, ps.levels.stamina], [3, 3, 2]); // 장비 +1, 치어리더 +1
   for (const pos of ['pitcher', 'catcher', 'infielder', 'outfielder'])
-    for (const id of S.gearFor(pos)) assert.ok(!S.GEAR[id].desc(pos).includes('undefined'));
-  const u = S.useCheer(Object.assign(p, { items: { cheer: 1 } }));
-  assert.strictEqual(u.setup.levels.control, 4); // 장비 +1, 치어리더 +2
+    for (const id of S.itemsFor(pos)) assert.ok(!S.ITEMS[id].desc(pos).includes('undefined'));
+  // 잠깐 있던 영구 장비 저장은 1개씩으로 바뀜
+  const old = S.newCareer('주하', 'kia', 'pitcher', null, 7); old.gear = { rosin: true }; old.items = { cheer: 2 };
+  const m = S.migrate(old);
+  assert.deepStrictEqual(m.items, { cheer: 2, bat: 0, glove: 0, rosin: 1 });
+  assert.strictEqual(m.gear, undefined);
 });

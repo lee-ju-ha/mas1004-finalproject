@@ -147,17 +147,11 @@
   function newCareer(name, team, position, tryout, number) {
     return { ...L.newPlayer(name, position), mode: 'season', team, number: Number.isInteger(number) ? number : null, tryout: tryout || null,
       record: { W: 0, D: 0, L: 0 }, games: [], reports: [], nextOpp: pickOpponent(team),
-      coins: 0, items: { cheer: 0 }, gear: {}, mission: null, missionLog: { done: 0, failed: 0 } };
+      coins: 0, items: { cheer: 0, bat: 0, glove: 0, rosin: 0 }, mission: null, missionLog: { done: 0, failed: 0 } };
   }
   function train(state, stat, score) { const r = L.applyTraining(state, stat, score, { free: true }); r.state.lastAction = 'train'; return r; }
   // 경기에 나갈 때의 능력 = 지금 경험치 그대로
-  // 골든 장비가 있으면 해당 능력 +1 (최대 레벨에서 멈춤)
-  function matchSetup(state) {
-    const levels = { ...state.levels }, gear = state.gear || {};
-    for (const id of Object.keys(gear)) if (gear[id] && GEAR[id] && GEAR[id].for(state.position))
-      for (const st of GEAR[id].stats(state.position)) if (st in levels) levels[st] = Math.min(L.RULES.MAX_LEVEL, levels[st] + ECON.GEAR_BOOST);
-    return { position: state.position, levels };
-  }
+  function matchSetup(state) { return { position: state.position, levels: { ...state.levels } }; }
   function recordGame(state, score, game) {
     const s = migrate(clone(state));
     s.record[score.result]++;
@@ -259,58 +253,61 @@
 
   // ---------- 코인·미션·치어리더 (2026-12-12: 오래 하는 게임으로) ----------
   // 코인 버는 곳: 경기(승 20·무 10·패 5), 미션 성공(보상은 미션마다). 휴식 코인은 12/12 사용자 요청으로 없앰
-  // 코인 쓰는 곳: 치어리더(그 경기 동안 모든 능력 숨은 레벨 +2, 1회용), 골든 장비(한 번 사면 계속, 경기에서 해당 능력 +1)
-  const ECON = { GAME_COINS: { W: 20, D: 10, L: 5 }, CHEER_PRICE: 50, CHEER_BOOST: 2,
+  // 코인 쓰는 곳(12/12 사용자 결정, 모두 한 경기용): 치어리더 100코인 = 모든 능력 +1, 골든 장비 50코인 = 그 능력 +1
+  const ECON = { GAME_COINS: { W: 20, D: 10, L: 5 }, CHEER_PRICE: 100, CHEER_BOOST: 1,
     LEGACY_COINS: 50, LEGACY_CHEER: 1, GEAR_BOOST: 1 };
   // 장비 이름은 여기서만 정한다 (사용자가 '골든 ○○' / '승리의 ○○' 고민 중, 12/12)
   // stats(position): 경기에서 올려 주는 능력. 야수는 배트·글러브, 투수는 글러브·로진
+  const defStat = p => POSITIONS[p].stats.find(s => s !== 'batting' && s !== 'stamina');
   const GEAR = {
-    bat:   { name: '골든 배트', icon: '🏏', price: 120, for: p => p !== 'pitcher', stats: () => ['batting'], desc: () => '타석에서 타격 +1레벨' },
-    glove: { name: '골든 글러브', icon: '🧤', price: 120, for: () => true,
-      stats: p => [p === 'pitcher' ? 'velo' : POSITIONS[p].stats.find(s => s !== 'batting' && s !== 'stamina')],
-      desc: p => p === 'pitcher' ? '공을 감춰 구속 +1레벨' : `수비에서 ${DATA.STATS[POSITIONS[p].stats.find(s => s !== 'batting' && s !== 'stamina')].name} +1레벨` },
-    rosin: { name: '골든 로진', icon: '🧂', price: 120, for: p => p === 'pitcher', stats: () => ['control'], desc: () => '손에 착 붙어 제구 +1레벨' },
+    bat:   { name: '골든 배트', icon: '🏏', price: 50, for: p => p !== 'pitcher', stats: () => ['batting'], desc: () => '타격 +1레벨' },
+    glove: { name: '골든 글러브', icon: '🧤', price: 50, for: () => true,
+      stats: p => [p === 'pitcher' ? 'velo' : defStat(p)],
+      desc: p => p === 'pitcher' ? '공을 감춰 구속 +1레벨' : `${DATA.STATS[defStat(p)].name} +1레벨` },
+    rosin: { name: '골든 로진', icon: '🧂', price: 50, for: p => p === 'pitcher', stats: () => ['control'], desc: () => '제구 +1레벨' },
+  };
+  // 상점 물건 (치어리더 + 포지션별 장비). 모두 한 경기에 한 개씩 쓰면 없어진다
+  const ITEMS = {
+    cheer: { name: '치어리더', icon: '📣', price: ECON.CHEER_PRICE, for: () => true, stats: p => POSITIONS[p].stats.slice(), desc: () => `모든 능력 +${ECON.CHEER_BOOST}레벨`, boost: ECON.CHEER_BOOST },
+    ...Object.fromEntries(Object.entries(GEAR).map(([id, g]) => [id, { ...g, boost: ECON.GEAR_BOOST }])),
   };
   const gearFor = position => Object.keys(GEAR).filter(id => GEAR[id].for(position));
-  function buyGear(state, id) {
-    const g = GEAR[id], s = migrate(clone(state));
-    if (!g || !g.for(s.position)) throw new Error('gear not for position');
-    if (s.gear[id]) throw new Error('already have');
-    if (s.coins < g.price) throw new Error('not enough coins');
-    s.coins -= g.price; s.gear[id] = true;
-    return s;
-  }
-  // 예전 저장(코인 없음)도 그대로 이어서 하도록 빈 칸을 채운다
+  const itemsFor = position => Object.keys(ITEMS).filter(id => ITEMS[id].for(position));
+  // 예전 저장(코인 없음)도 그대로 이어서 하도록 빈 칸을 채운다. 잠깐 있던 영구 장비(state.gear)는 1개씩으로 바꿈
   function migrate(state) {
     if (!state) return state;
     if (typeof state.coins !== 'number') state.coins = 0;
-    if (!state.items) state.items = { cheer: 0 };
+    if (!state.items) state.items = {};
+    for (const id of Object.keys(ITEMS)) if (typeof state.items[id] !== 'number') state.items[id] = 0;
+    if (state.gear) { for (const id of Object.keys(state.gear)) if (state.gear[id] && id in state.items) state.items[id]++; delete state.gear; }
     if (state.mission === undefined) state.mission = null;
     if (!state.missionLog) state.missionLog = { done: 0, failed: 0 };
-    if (!state.gear) state.gear = {};
     return state;
   }
-  // 은퇴한 선수 수만큼 쌓이는 새 선수 보상 (작게: 코인 50 + 치어리더 1장, 은퇴 횟수와 상관없이 같음)
+  // 은퇴한 선수가 있으면 새 선수 보상 (작게: 코인 50 + 치어리더 1장, 은퇴 횟수와 상관없이 같음)
   function legacyBonus(retiredCount) { return retiredCount > 0 ? { coins: ECON.LEGACY_COINS, cheer: ECON.LEGACY_CHEER } : { coins: 0, cheer: 0 }; }
   function applyLegacy(state, bonus) {
     const s = migrate(clone(state));
     s.coins += bonus.coins; s.items.cheer += bonus.cheer; s.legacy = bonus.coins || bonus.cheer ? bonus : null;
     return s;
   }
-  function buyCheer(state) {
-    const s = migrate(clone(state));
-    if (s.coins < ECON.CHEER_PRICE) throw new Error('not enough coins');
-    s.coins -= ECON.CHEER_PRICE; s.items.cheer++;
+  function buyItem(state, id) {
+    const it = ITEMS[id], s = migrate(clone(state));
+    if (!it || !it.for(s.position)) throw new Error('item not for position');
+    if (s.coins < it.price) throw new Error('not enough coins');
+    s.coins -= it.price; s.items[id]++;
     return s;
   }
-  // 치어리더를 쓰면 1장 줄이고 경기 능력을 올린 setup을 돌려준다
-  function useCheer(state) {
-    const s = migrate(clone(state));
-    if (s.items.cheer < 1) throw new Error('no cheer');
-    s.items.cheer--;
-    const setup = matchSetup(s);
-    for (const k of Object.keys(setup.levels)) setup.levels[k] = Math.min(L.RULES.MAX_LEVEL, setup.levels[k] + ECON.CHEER_BOOST);
-    setup.cheer = true;
+  // 고른 물건을 1개씩 쓰고, 경기 능력을 올린 setup을 돌려준다 (최대 레벨에서 멈춤)
+  function useItems(state, ids) {
+    const s = migrate(clone(state)), setup = matchSetup(s), used = [];
+    for (const id of new Set(ids || [])) {
+      const it = ITEMS[id];
+      if (!it || !it.for(s.position) || s.items[id] < 1) throw new Error('cannot use ' + id);
+      s.items[id]--; used.push(id);
+      for (const st of it.stats(s.position)) if (st in setup.levels) setup.levels[st] = Math.min(L.RULES.MAX_LEVEL, setup.levels[st] + it.boost);
+    }
+    setup.items = used;
     return { state: s, setup };
   }
 
@@ -374,8 +371,8 @@
     return { title: '🪙 코인·미션', items: [
       `말풍선 미션을 수락해야 훈련·경기를 할 수 있어요. 성공하면 코인을 받아요.`,
       `경기 승리 +${ECON.GAME_COINS.W} · 무승부 +${ECON.GAME_COINS.D} · 패배 +${ECON.GAME_COINS.L} 코인.`,
-      `${ECON.CHEER_PRICE}코인으로 치어리더를 부를 수 있어요. 경기 전에 쓰면 그 경기 동안 모든 능력이 올라가요. (1번 쓰면 끝)`,
-      `${gearFor(position).map(id => GEAR[id].name).join('·')}는 한 번 사면 계속 써요. 경기에서 능력이 올라가요.`,
+      `치어리더(${ECON.CHEER_PRICE}코인)는 그 경기 동안 모든 능력 +${ECON.CHEER_BOOST}레벨이에요.`,
+      `${gearFor(position).map(id => `${GEAR[id].name}(${GEAR[id].desc(position)})`).join(', ')}: 하나에 ${GEAR[gearFor(position)[0]].price}코인. 아이템은 모두 경기 시작 전에 골라 쓰고, 한 경기만 효과가 있어요.`,
       `은퇴해서 영구결번을 남기면 다음 선수가 ${ECON.LEGACY_COINS}코인과 치어리더 ${ECON.LEGACY_CHEER}장을 들고 시작해요.`,
     ] };
   }
@@ -385,7 +382,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, gearFor, buyGear, MISSIONS, migrate, legacyBonus, applyLegacy, buyCheer, useCheer, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, buyItem, useItems, MISSIONS, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;

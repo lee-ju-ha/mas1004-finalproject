@@ -208,13 +208,12 @@
       ${note ? `<div class="card notice">${esc(note)}</div>` : ''}
       <div class="card">${stats.map(statBlock).join('')}</div>
       <div class="card wallet">
-        <div class="wallet-row"><span class="coin">🪙 ${state.coins} 코인</span><span>📣 치어리더 ${state.items.cheer}장</span></div>
+        <div class="wallet-row"><span class="coin">🪙 ${state.coins} 코인</span></div>
         ${state.mission && state.mission.accepted ? `<p class="sub" style="margin:6px 0 0">진행 중인 미션: <b style="display:inline">${esc(state.mission.goal)}</b> (+${state.mission.reward}코인)</p>` : ''}
-        <div class="row" style="margin-top:8px"><button class="btn" id="buyCheer" ${state.coins < S.ECON.CHEER_PRICE ? 'disabled' : ''}>📣 치어리더 부르기 (${S.ECON.CHEER_PRICE}코인)</button></div>
-        <p class="sub" style="margin:10px 0 4px">✨ 장비 (한 번 사면 경기마다 계속 효과)</p>
-        <div class="gear-list">${S.gearFor(state.position).map(id => { const g = S.GEAR[id], have = state.gear[id];
-          return `<div class="gear${have ? ' owned' : ''}"><span>${g.icon} <b style="display:inline">${g.name}</b><br><small class="sub">${esc(g.desc(state.position))}</small></span>
-            ${have ? '<span class="tag">보유 중</span>' : `<button class="btn small" data-gear="${id}" ${state.coins < g.price ? 'disabled' : ''}>${g.price}코인</button>`}</div>`; }).join('')}</div>
+        <p class="sub" style="margin:10px 0 4px">🛒 상점 · 경기 시작 전에 골라 쓰고, 그 경기만 효과가 있어요</p>
+        <div class="gear-list">${S.itemsFor(state.position).map(id => { const g = S.ITEMS[id], n = state.items[id];
+          return `<div class="gear${n ? ' owned' : ''}"><span>${g.icon} <b style="display:inline">${g.name}</b> <small class="sub">${n ? `${n}개 보유` : ''}</small><br><small class="sub">${esc(g.desc(state.position))}</small></span>
+            <button class="btn small" data-buy="${id}" ${state.coins < g.price ? 'disabled' : ''}>${g.price}코인</button></div>`; }).join('')}</div>
       </div>
       ${S.canRetire(state) ? `<div class="card" style="text-align:center"><h2 style="margin-top:0">🏆 모든 능력치 만렙!</h2>
         <p class="sub" style="margin:0 0 10px">경기를 더 해도 되고, 만족스러우면 은퇴해서 ${state.number}번을 ${team(state.team)} 영구결번으로 남길 수 있어요. 은퇴하면 이 선수로는 더 못 뛰어요.</p>
@@ -237,10 +236,9 @@
         <button class="btn ghost small" id="retiredList">영구결번</button>
         <button class="btn ghost small" id="quit">처음으로</button></div>`);
     $('#play').onclick = matchIntro;
-    app.querySelectorAll('[data-gear]').forEach(b => b.onclick = () => {
-      state = S.buyGear(state, b.dataset.gear); save(); hubScreen(`✨ ${S.GEAR[b.dataset.gear].name}를 샀어요! 이제 경기마다 효과가 있어요.`);
+    app.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+      state = S.buyItem(state, b.dataset.buy); save(); hubScreen(`${S.ITEMS[b.dataset.buy].icon} ${S.ITEMS[b.dataset.buy].name} 1개를 샀어요! 경기 시작 전에 쓸 수 있어요.`);
     });
-    $('#buyCheer').onclick = () => { state = S.buyCheer(state); save(); hubScreen('📣 치어리더를 불렀어요! 경기 시작 전에 쓸 수 있어요.'); };
     $('#retiredList').onclick = () => showRetired(state.team);
     if ($('#retire')) $('#retire').onclick = () => {
       const b = $('#retire');
@@ -446,14 +444,14 @@
           : `타석마다 타격 1번(파울은 2번까지 다시), 수비 기회마다 ${STATS[st[1]].training} 1번을 해요. 경험치가 높을수록 공이 느리고 판정이 넓어져요.`}</p>
         <p class="sub" style="margin:6px 0 0">9회까지 동점이면 12회까지 연장, 그래도 같으면 무승부예요.</p></div>
       ${state.mission && state.mission.accepted && state.mission.scope === 'game' ? `<div class="card"><b>🎯 미션: ${esc(state.mission.goal)}</b><p class="sub" style="margin:4px 0 0">성공하면 +${state.mission.reward}코인</p></div>` : ''}
-      ${(g => g.length ? `<div class="card"><b>✨ 장착한 장비</b><p class="sub" style="margin:4px 0 0">${g.map(id => `${S.GEAR[id].icon} ${S.GEAR[id].name} (${esc(S.GEAR[id].desc(state.position))})`).join(' · ')}</p></div>` : '')(S.gearFor(state.position).filter(id => state.gear[id]))}
-      <div class="card"><b>📣 치어리더 ${state.items.cheer}장</b>
-        ${state.items.cheer ? `<label class="check"><input type="checkbox" id="cheer"> 이번 경기에 치어리더 부르기 (모든 능력 +${S.ECON.CHEER_BOOST}레벨, 1장 사용)</label>`
-          : `<p class="sub" style="margin:4px 0 0">메인에서 ${S.ECON.CHEER_PRICE}코인으로 부를 수 있어요. 쓰면 그 경기 동안 모든 능력이 올라가요.</p>`}</div>
+      <div class="card"><b>🛒 이번 경기에 쓸 아이템</b>
+        ${(own => own.length ? own.map(id => `<label class="check"><input type="checkbox" data-use="${id}"> ${S.ITEMS[id].icon} ${S.ITEMS[id].name} (${esc(S.ITEMS[id].desc(state.position))}) · ${state.items[id]}개 보유</label>`).join('')
+          : '<p class="sub" style="margin:4px 0 0">가진 아이템이 없어요. 메인 화면 상점에서 코인으로 살 수 있어요.</p>')(S.itemsFor(state.position).filter(id => state.items[id] > 0))}</div>
       <div class="row"><button class="btn orange" id="play">경기 시작!</button>
         <button class="btn ghost small" id="back">메인으로</button></div>`);
     $('#play').onclick = () => {
-      if ($('#cheer') && $('#cheer').checked) { const r = S.useCheer(state); state = r.state; save(); return liveGameScreen(r.setup, opp); }
+      const ids = [...app.querySelectorAll('[data-use]:checked')].map(c => c.dataset.use);
+      if (ids.length) { const r = S.useItems(state, ids); state = r.state; save(); return liveGameScreen(r.setup, opp); }
       liveGameScreen(setup, opp);
     };
     $('#back').onclick = hubScreen;
@@ -464,7 +462,7 @@
     const board = S.newBoard(live.kind); // 경기 중 스코어 (우리:상대)
     let finished = false, lastGame = L.nextPlay(live).game;
     render(`
-      <div class="topbar"><h2>${team(state.team)} vs ${team(opp)}</h2><span class="tag" id="sum"></span>${setup.cheer ? '<span class="tag cheer-tag">📣 치어리더 응원 중!</span>' : ''}</div>
+      <div class="topbar"><h2>${team(state.team)} vs ${team(opp)}</h2><span class="tag" id="sum"></span>${(setup.items || []).map(id => `<span class="tag cheer-tag">${S.ITEMS[id].icon} ${S.ITEMS[id].name}</span>`).join('')}</div>
       <p class="help" id="situ"></p>
       <div class="game-wrap">
         <canvas id="cv" width="${Minigames.W * 2}" height="${Minigames.H * 2}"></canvas>
