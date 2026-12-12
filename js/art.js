@@ -172,9 +172,9 @@
   let CARD_BOX = null; // 등번호 영역 (치어리더 자리 계산용)
   function cardCrowd(ctx, Y, Hh) {
     const t = typeof performance !== 'undefined' ? performance.now() : 0;
-    const top = Y + 3, rows = Math.floor((Hh - 6) / 2), colW = 3;      // 카드 한 장 = 사람 한 명 = 2x1, 가로·세로 1px씩 띄움
+    const top = Y + 2, rows = Math.floor((Hh - 5) / 3), colW = 3;      // 카드 한 장 = 사람 한 명 = 2x2 정사각형, 사방 1px 간격
     const cols = Math.floor(PW / colW), digits = String(CHEER).split('').map(Number);
-    const sy = Math.max(1, Math.min(2, Math.floor(rows / 5))), sx = 2; // 숫자 한 칸 = 카드 sx × sy
+    const sy = Math.max(1, Math.min(2, Math.floor(rows / 5))), sx = sy; // 숫자 한 칸 = 카드 sx × sy
     const dw = (digits.length * 4 - 1) * sx, dh = 5 * sy;
     const c0 = Math.floor((cols - dw) / 2), r0 = Math.max(0, Math.floor((rows - dh) / 2));
     CARD_BOX = { x0: c0 * colW, x1: (c0 + dw) * colW };
@@ -186,9 +186,9 @@
         const di = Math.floor(dc / (4 * sx)), lc = Math.floor((dc % (4 * sx)) / sx), lr = Math.floor(dr / sy);
         on = lc < 3 && DIGITS[digits[di]][lr * 3 + lc] === '1';
       }
-      const lift = !on && Math.abs(c - wave) < 2 ? -1 : 0, x = c * colW, y = top + r * 2 + lift;
+      const flip = !on && Math.abs(c - wave) < 2, x = c * colW, y = top + r * 3;          // 파도: 카드를 뒤집어 어두운 색
       if (!on && ((c * 31 + r * 17) % 23 === 0)) continue;                 // 군데군데 빈자리
-      fillP(ctx, on ? '#ffffff' : TEAM, x, y, 2, 1); // 등번호 카드는 모든 구단 흰색 (12/12 사용자 결정)
+      fillP(ctx, on ? '#ffffff' : flip ? TEAM_D : TEAM, x, y, 2, 2); // 등번호 카드는 모든 구단 흰색 (12/12 사용자 결정)
     }
   }
   function cheerleaders(ctx, Y, Hh) {
