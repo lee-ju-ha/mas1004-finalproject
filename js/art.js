@@ -150,34 +150,52 @@
     const Y = q(y), Hh = q(h), off = Math.round(q(scroll || 0) * 0.5);
     fillP(ctx, '#3b4460', 0, Y, PW, 2);
     fillP(ctx, '#262d42', 0, Y + 2, PW, Hh - 2);
-    for (let r = 0, yy = Y + 4; yy < Y + Hh - 5; r++, yy += 4) {
-      for (let x = -((off + r * 2) % 4); x < PW; x += 4) {
-        const idx = Math.floor((x + off) / 4) * 7 + r * 13;
-        const c = FANS[((idx % FANS.length) + FANS.length) % FANS.length];
-        if ((idx * 31) % 11 === 0) continue;
-        fillP(ctx, c, x, yy, 2, 2); fillP(ctx, '#1a2033', x, yy + 2, 2, 1);
+    if (CHEER !== null) cardCrowd(ctx, Y, Hh);
+    else {
+      for (let r = 0, yy = Y + 4; yy < Y + Hh - 5; r++, yy += 4) {
+        for (let x = -((off + r * 2) % 4); x < PW; x += 4) {
+          const idx = Math.floor((x + off) / 4) * 7 + r * 13;
+          const c = FANS[((idx % FANS.length) + FANS.length) % FANS.length];
+          if ((idx * 31) % 11 === 0) continue;
+          fillP(ctx, c, x, yy, 2, 2); fillP(ctx, '#1a2033', x, yy + 2, 2, 1);
+        }
       }
     }
     fillP(ctx, '#2d6a3e', 0, Y + Hh - 4, PW, 3);
     fillP(ctx, '#e8c547', 0, Y + Hh - 1, PW, 1);
-    if (CHEER !== null) cheerSection(ctx, Y, Hh);
+    if (CHEER !== null) cheerleaders(ctx, Y, Hh);
   }
   // 3x5 숫자 글꼴 (카드섹션용)
   const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001',
     '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
-  function cheerSection(ctx, Y, Hh) {
+  // 카드섹션: 관중 모두가 구단 색 카드를 들고, 등번호 자리의 관중만 흰 카드 (실제 응원 카드섹션처럼)
+  let CARD_BOX = null; // 등번호 영역 (치어리더 자리 계산용)
+  function cardCrowd(ctx, Y, Hh) {
     const t = typeof performance !== 'undefined' ? performance.now() : 0;
-    const digits = String(CHEER).split('').map(Number), cell = Math.max(2, Math.min(3, Math.floor((Hh - 8) / 6)));
-    const w = (digits.length * 4 - 1) * cell + 4, h = 5 * cell + 4, x0 = Math.round(PW / 2 - w / 2), y0 = Y + Math.max(2, Math.round((Hh - 4 - h) / 2));
-    const flip = Math.floor(t / 600) % 2; // 카드가 번쩍번쩍
-    fillP(ctx, '#ffffff', x0, y0, w, h);
-    digits.forEach((d, i) => {
-      for (let k = 0; k < 15; k++) if (DIGITS[d][k] === '1')
-        fillP(ctx, flip && (k + i) % 4 === 0 ? TEAM_D : TEAM, x0 + 2 + (i * 4 + (k % 3)) * cell, y0 + 2 + Math.floor(k / 3) * cell, cell, cell);
-    });
-    // 치어리더 두 명 (카드섹션 양옆, 응원 동작)
-    const up = Math.floor(t / 250) % 2;
-    [x0 - 10, x0 + w + 5].forEach((cx, j) => cheerleader(ctx, cx, Y + Hh - 4, (up + j) % 2));
+    const top = Y + 3, rows = Math.floor((Hh - 7) / 2), colW = 3;      // 카드 한 장 = 2x1 + 머리 1줄, 가로 3px 간격
+    const cols = Math.floor(PW / colW), digits = String(CHEER).split('').map(Number);
+    const sy = Math.max(1, Math.min(2, Math.floor(rows / 5))), sx = sy === 1 ? 2 : 3; // 숫자 한 칸 = 카드 sx × sy
+    const dw = (digits.length * 4 - 1) * sx, dh = 5 * sy;
+    const c0 = Math.floor((cols - dw) / 2), r0 = Math.max(0, Math.floor((rows - dh) / 2));
+    CARD_BOX = { x0: c0 * colW, x1: (c0 + dw) * colW };
+    const wave = Math.floor(t / 90) % (cols + 20);                        // 카드가 한 번씩 출렁이는 파도
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const dr = r - r0, dc = c - c0;
+      let on = false;
+      if (dr >= 0 && dr < dh && dc >= 0 && dc < dw) {
+        const di = Math.floor(dc / (4 * sx)), lc = Math.floor((dc % (4 * sx)) / sx), lr = Math.floor(dr / sy);
+        on = lc < 3 && DIGITS[digits[di]][lr * 3 + lc] === '1';
+      }
+      const lift = !on && Math.abs(c - wave) < 2 ? -1 : 0, x = c * colW, y = top + r * 2 + lift;
+      if (!on && ((c * 31 + r * 17) % 23 === 0)) continue;                 // 군데군데 빈자리
+      fillP(ctx, on ? '#ffffff' : TEAM, x, y, on ? 3 : 2, 1); // 등번호 카드는 모든 구단 흰색 (12/12 사용자 결정)
+      fillP(ctx, '#1a2033', x, y + 1, 2, 1);
+    }
+  }
+  function cheerleaders(ctx, Y, Hh) {
+    const t = typeof performance !== 'undefined' ? performance.now() : 0, up = Math.floor(t / 250) % 2;
+    const box = CARD_BOX || { x0: PW / 2 - 20, x1: PW / 2 + 20 };
+    [box.x0 - 14, box.x1 + 8].forEach((cx, j) => cheerleader(ctx, cx, Y + Hh - 1, (up + j) % 2));
   }
   function cheerleader(ctx, x, foot, up) {
     const y = foot - 12;
