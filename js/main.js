@@ -54,7 +54,7 @@
         <input type="text" id="name" maxlength="10" placeholder="예: 이주하">
         <p class="sub" id="nameMsg" style="margin:4px 0 0;color:var(--accent-2)"></p>
         <h2 style="margin-top:16px">새 시즌 시작</h2>
-        <p class="sub" style="margin-bottom:10px">구단을 고르고 입단 트라이아웃을 본 뒤 포지션을 골라요.</p>
+        <p class="sub" style="margin-bottom:10px">구단을 고르고 입단 테스트을 본 뒤 포지션을 골라요.</p>
         <button class="btn orange" id="go">구단 고르기</button>
         ${(b => b.coins ? `<p class="sub" style="margin:8px 0 0">🎁 은퇴 보상: 새 선수는 ${b.coins}코인과 치어리더 ${b.cheer}장을 들고 시작해요.</p>` : '')(S.legacyBonus(loadLegacy().pending))}
         ${saved ? '<p class="sub" style="margin:8px 0 0">새로 시작하면 이어하던 선수는 지워져요.</p>' : ''}
@@ -110,10 +110,10 @@
   function tryoutIntro(name, myTeam, number) {
     if (number !== undefined) newNumber = number;
     render(`
-      <h2>입단 트라이아웃</h2>
+      <h2>입단 테스트</h2>
       <div class="card"><p style="margin-top:0">${team(myTeam)} 입단 테스트! 훈련 미니게임 ${L.TRYOUT_ORDER.length}종을 모두 해 보고, 나에게 맞는 포지션을 골라요.</p>
         <p class="sub">${L.TRYOUT_ORDER.map(s => STATS[s].training).join(' → ')}</p>
-        <div class="row"><button class="btn orange" id="go">트라이아웃 시작!</button>
+        <div class="row"><button class="btn orange" id="go">입단 테스트 시작!</button>
           <button class="btn ghost small" id="skipAll">건너뛰고 포지션 바로 고르기</button></div></div>`);
     $('#go').onclick = () => tryoutScreen(name, myTeam, 0, {});
     $('#skipAll').onclick = () => positionScreen(name, myTeam, null);
@@ -152,7 +152,7 @@
     teamColor(myTeam);
     const stat = L.TRYOUT_ORDER[i], type = STATS[stat].game, meta = Minigames.info(type);
     const done = score => tryoutResult(name, myTeam, i, { ...scores, [stat]: score });
-    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta, `트라이아웃 ${i + 1} / ${L.TRYOUT_ORDER.length}`,
+    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta, `입단 테스트 ${i + 1} / ${L.TRYOUT_ORDER.length}`,
       `<button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button>`));
     $('#skip').onclick = () => done(35);
     bindStage(type, 1, done);
@@ -161,7 +161,7 @@
     const stat = L.TRYOUT_ORDER[i], last = i + 1 >= L.TRYOUT_ORDER.length;
     render(`
       <div class="card" style="text-align:center">
-        <p class="sub" style="margin:0">트라이아웃 ${i + 1} / ${L.TRYOUT_ORDER.length} · ${STATS[stat].training}</p>
+        <p class="sub" style="margin:0">입단 테스트 ${i + 1} / ${L.TRYOUT_ORDER.length} · ${STATS[stat].training}</p>
         <div class="big">${scores[stat]}<small style="font-size:20px;color:var(--muted)"> / 50점</small></div>
         <button class="btn orange" id="next">${last ? '결과 보고 포지션 고르기' : `다음: ${STATS[L.TRYOUT_ORDER[i + 1]].training}`}</button>
       </div>`);
@@ -173,7 +173,7 @@
     const rec = scores ? L.recommendPosition(scores) : null;
     render(`
       <h2>포지션 선택</h2>
-      ${scores ? `<div class="card"><b>트라이아웃 결과</b><ol class="log">
+      ${scores ? `<div class="card"><b>입단 테스트 결과</b><ol class="log">
         ${L.TRYOUT_ORDER.map(s => `<li>${STATS[s].icon} ${STATS[s].training} · ${scores[s]} / 50점</li>`).join('')}</ol>
         <p style="margin:8px 0 0">코치 추천: <b>${POSITIONS[rec.best].name}</b> (관련 훈련 평균 ${rec.avg[rec.best]}점)</p></div>` : ''}
       <div class="card">
@@ -182,7 +182,7 @@
           ${L.POSITION_ORDER.map(k => { const p = POSITIONS[k]; return `
             <button class="choice${rec && rec.best === k ? ' selected' : ''}" data-pos="${k}"><b>${p.name}${rec && rec.best === k ? ' ⭐ 추천' : ''}</b>
             <span>${p.stats.map(s => STATS[s].training).join(' · ')}</span>
-            ${rec ? `<span style="display:block">트라이아웃 평균 ${rec.avg[k]}점</span>` : ''}</button>`; }).join('')}
+            ${rec ? `<span style="display:block">입단 테스트 평균 ${rec.avg[k]}점</span>` : ''}</button>`; }).join('')}
         </div>
         <div class="row"><button class="btn orange" id="go" ${rec ? '' : 'disabled'}>시즌 시작!</button>
           <button class="btn ghost small" id="home">처음으로</button></div>
