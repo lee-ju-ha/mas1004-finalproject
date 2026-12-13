@@ -390,7 +390,8 @@ test('미션: 코치·라이벌이 섞여 나오고, AI 없을 때 문장은 4�
     const m = { ...S.makeMission('hits', 2, 45), from };
     const t = S.fallbackMission(st, m);
     assert.ok(t.includes(m.goal) && t.includes('45코인'));
-    assert.strictEqual(t.split(/[.?!](\s|$)/).filter(x => x && x.trim()).length, 4, t);
+    if (from === 'rival') assert.ok(t.endsWith('정말 해낼 수 있겠어? 너가 못한다에 45코인 건다. 근데 아마 못 할걸.'), t);
+    assert.strictEqual(t.split(/[.?!](\s|$)/).filter(x => x && x.trim()).length, from === 'rival' ? 5 : 4, t); // 라이벌 마지막 말은 "…건다. 근데 아마 못 할걸."
   }
   const old = S.newCareer('주하', 'kia', 'infielder', null, 7); old.mission = { ...S.makeMission('win', null, 30) }; delete old.mission.from;
   assert.strictEqual(S.migrate(old).mission.from, 'coach');

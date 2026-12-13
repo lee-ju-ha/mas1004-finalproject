@@ -100,7 +100,7 @@ function buildPrompt(kind, payload) {
     return {
       maxTokens: 600,
       system: `${SYSTEM_BASE} ${who}`,
-      user: `${playerLine(state)}\n시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)${x.last ? `\n지난 경기: ${clean(x.last, 120)}` : '\n아직 경기를 하지 않았다.'}${x.opp ? `\n다음 상대: ${clean(x.opp)}` : ''}\n\n이 선수에게 줄 미션: ${clean(m.goal, 40)} (성공하면 ${m.reward}코인)\n\n이 미션을 내주는 말풍선 문장을 정확히 4문장, 전체 200자 이내로 써라.\n1문장: 지난 경기 결과(없으면 시즌 시작)를 구체적으로 짚는다.\n2문장: 능력치(50점 만점) 중 높은 것이나 낮은 것을 숫자와 함께 짚는다.\n3문장: 미션 목표를 그대로 말한다.\n4문장: ${rival ? '"못 할걸" 식으로 도발하며' : '믿는다는 응원과 함께'} 보상 코인을 말한다.\n네 말투(${rival ? '거만한 라이벌의 도발' : '따뜻한 코치의 격려'})가 4문장 모두에서 분명히 드러나야 한다.\n목표 숫자나 보상을 바꾸지 마라.`,
+      user: `${playerLine(state)}\n시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)${x.last ? `\n지난 경기: ${clean(x.last, 120)}` : '\n아직 경기를 하지 않았다.'}${x.opp ? `\n다음 상대: ${clean(x.opp)}` : ''}\n\n이 선수에게 줄 미션: ${clean(m.goal, 40)} (성공하면 ${m.reward}코인)\n\n이 미션을 내주는 말풍선 문장을 정확히 4문장, 전체 200자 이내로 써라.\n1문장: 지난 경기 결과(없으면 시즌 시작)를 구체적으로 짚는다.\n2문장: 능력치(50점 만점) 중 높은 것이나 낮은 것을 숫자와 함께 짚는다.\n3문장: 미션 목표를 그대로 말한다.\n4문장: ${rival ? `"너가 못한다에 ${m.reward}코인 건다. 근데 아마 못 할걸."처럼 보상 코인을 내기에 건 듯 도발한다(이 마지막 부분만 두 문장이어도 된다)` : '믿는다는 응원과 함께 보상 코인을 말한다'}.\n네 말투(${rival ? '거만한 라이벌의 도발' : '따뜻한 코치의 격려'})가 4문장 모두에서 분명히 드러나야 한다.\n목표 숫자나 보상을 바꾸지 마라.`,
     };
   }
   throw new Error('unknown kind');
