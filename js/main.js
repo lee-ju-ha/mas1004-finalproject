@@ -224,8 +224,7 @@
       </div>
       ${note ? `<div class="card notice">${esc(note)}</div>` : ''}
       <div class="card">
-        <h2 style="margin-top:0">⚾ 다음 경기: vs ${team(state.nextOpp)}</h2>
-        <p class="sub" style="margin:0 0 10px">${state.games.length + 1}번째 경기 · 모든 ${state.position === 'pitcher' ? '타자와의 승부' : '타석과 수비'}를 직접 해요.</p>
+        <h2 style="margin-top:0">⚾ ${state.games.length + 1}번째 경기: vs ${team(state.nextOpp)}</h2>
         <button class="btn orange" id="play">경기하기</button>
       </div>
       ${state.games.length ? `<div class="card"><b>최근 경기</b><ol class="log">
