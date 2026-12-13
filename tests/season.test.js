@@ -249,18 +249,18 @@ test('코인: 경기로 벌고, 치어리더로 씀 (예전 저장 이어하기)
   assert.strictEqual(st.coins, 0);
   assert.deepStrictEqual(st.items, { cheer: 0, bat: 0, glove: 0, rosin: 0 });
   assert.strictEqual(S.rest, undefined); // 휴식 코인은 없앰 (12/12)
-  assert.throws(() => S.buyItem(st, 'cheer'));
+  assert.throws(() => S.buyItem(st, 'cheer', 10));
   st.coins = 110;
-  st = S.buyItem(st, 'cheer');
+  st = S.buyItem(st, 'cheer', 10);
   assert.strictEqual(st.coins, 10);
   assert.strictEqual(st.items.cheer, 1);
   st.levels.batting = 10;
-  const r = S.useItems(st, ['cheer']);
+  const r = S.useItems(st, ['cheer'], 10);
   assert.strictEqual(r.state.items.cheer, 0);
   assert.strictEqual(r.setup.levels.batting, 10); // 최대 레벨에서 멈춤
   assert.strictEqual(r.setup.levels.grounder, st.levels.grounder + 1);
   assert.strictEqual(st.items.cheer, 1); // 원래 상태는 그대로
-  assert.throws(() => S.useItems(r.state, ['cheer'])); // 다 씀
+  assert.throws(() => S.useItems(r.state, ['cheer'], 10)); // 다 씀
   const game = { kind: 'fielder', line: { pa: 4, ab: 4, hits: 2, hr: 0, doubles: 0, rbi: 1, bb: 0, k: 1, nicePlays: 0, errors: 0 }, events: [], rating: { label: '무난한 경기' } };
   const before = st.coins;
   st = S.recordGame(st, { result: 'W', usRuns: 3, themRuns: 1 }, game);
@@ -297,8 +297,8 @@ test('미션: 게임이 목표·보상을 정하고, 수락 뒤 경기/훈련으
   assert.strictEqual(r.outcome.success, false);
   assert.strictEqual(r.state.coins, 0);
   assert.strictEqual(r.state.missionLog.failed, 1);
-  assert.strictEqual(S.economyGuide('pitcher').items.length, 5);
-  assert.ok(S.economyGuide('pitcher').items[3].includes('골든 로진') && !S.economyGuide('outfielder').items.join().includes('로진'));
+  assert.strictEqual(S.economyGuide('pitcher').items.length, 7);
+  assert.ok(S.economyGuide('pitcher').items[5].includes('골든 로진') && !S.economyGuide('outfielder').items.join().includes('로진'));
 });
 
 test('은퇴 보상: 은퇴한 적 있으면 새 선수에게 코인과 치어리더', () => {
@@ -331,21 +331,21 @@ test('골든 장비: 포지션별 종류, 50코인, 한 경기만 해당 능력 
   assert.deepStrictEqual(S.gearFor('pitcher'), ['glove', 'rosin']);
   assert.deepStrictEqual(S.itemsFor('pitcher'), ['cheer', 'glove', 'rosin']);
   let st = S.newCareer('주하', 'kia', 'catcher', null, 7);
-  assert.throws(() => S.buyItem(st, 'bat')); // 코인 부족
+  assert.throws(() => S.buyItem(st, 'bat', 10)); // 코인 부족
   st.coins = 300;
-  assert.throws(() => S.buyItem(st, 'rosin')); // 투수용
-  st = S.buyItem(S.buyItem(S.buyItem(st, 'bat'), 'bat'), 'glove');
+  assert.throws(() => S.buyItem(st, 'rosin', 10)); // 투수용
+  st = S.buyItem(S.buyItem(S.buyItem(st, 'bat', 10), 'bat', 10), 'glove', 10);
   assert.strictEqual(st.coins, 150);
   assert.strictEqual(st.items.bat, 2);
   assert.strictEqual(S.matchSetup(st).levels.batting, 1); // 안 쓰면 그대로
-  const u = S.useItems(st, ['bat', 'glove']);
+  const u = S.useItems(st, ['bat', 'glove'], 10);
   assert.strictEqual(u.setup.levels.batting, 2);
   assert.strictEqual(u.setup.levels.blocking, 2);
   assert.strictEqual(u.setup.levels.stamina, 1);
   assert.deepStrictEqual([u.state.items.bat, u.state.items.glove], [1, 0]);
   let p = S.newCareer('주하', 'kia', 'pitcher', null, 7); p.coins = 300;
-  p = S.buyItem(S.buyItem(S.buyItem(p, 'glove'), 'rosin'), 'cheer');
-  const ps = S.useItems(p, ['glove', 'rosin', 'cheer']).setup;
+  p = S.buyItem(S.buyItem(S.buyItem(p, 'glove', 10), 'rosin', 10), 'cheer', 10);
+  const ps = S.useItems(p, ['glove', 'rosin', 'cheer'], 10).setup;
   assert.deepStrictEqual([ps.levels.velo, ps.levels.control, ps.levels.stamina], [3, 3, 2]); // 장비 +1, 치어리더 +1
   for (const pos of ['pitcher', 'catcher', 'infielder', 'outfielder'])
     for (const id of S.itemsFor(pos)) assert.ok(!S.ITEMS[id].desc(pos).includes('undefined'));
@@ -354,4 +354,29 @@ test('골든 장비: 포지션별 종류, 50코인, 한 경기만 해당 능력 
   const m = S.migrate(old);
   assert.deepStrictEqual(m.items, { cheer: 2, bat: 0, glove: 0, rosin: 1 });
   assert.strictEqual(m.gear, undefined);
+});
+
+test('계정 레벨: 훈련 10·미션 20·은퇴 100, 100마다 레벨업, 아이템 잠금', () => {
+  let acc = S.newAccount();
+  assert.deepStrictEqual(S.accountLevel(acc), { level: 1, into: 0, need: 100 });
+  for (let i = 0; i < 9; i++) acc = S.addAccountXp(acc, S.ACCOUNT.TRAIN).acc;
+  let r = S.addAccountXp(acc, S.ACCOUNT.TRAIN);
+  assert.strictEqual(r.levelUp, 2);
+  assert.deepStrictEqual(r.unlocked, []);
+  r = S.addAccountXp({ xp: 390 }, S.ACCOUNT.MISSION); // 4레벨 → 5레벨
+  assert.strictEqual(r.levelUp, 5);
+  assert.deepStrictEqual(r.unlocked.sort(), ['bat', 'glove', 'rosin']);
+  r = S.addAccountXp({ xp: 850 }, S.ACCOUNT.RETIRE);
+  assert.strictEqual(r.levelUp, 10);
+  assert.deepStrictEqual(r.unlocked, ['cheer']);
+  assert.strictEqual(S.addAccountXp({ xp: 0 }, 50).levelUp, 0);
+  // 잠금: 장비 5레벨, 치어리더 10레벨
+  let st = S.newCareer('주하', 'kia', 'infielder', null, 7); st.coins = 500;
+  assert.throws(() => S.buyItem(st, 'bat', 4));
+  st = S.buyItem(st, 'bat', 5);
+  assert.throws(() => S.buyItem(st, 'cheer', 9));
+  st.items.cheer = 1; // 은퇴 보상으로 받은 치어리더도 10레벨 전에는 못 씀
+  assert.throws(() => S.useItems(st, ['cheer'], 9));
+  assert.ok(S.useItems(st, ['cheer', 'bat'], 10).setup.levels.batting === 3);
+  assert.ok(S.itemLocked('glove', 4) && !S.itemLocked('glove', 5));
 });

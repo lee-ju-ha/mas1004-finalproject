@@ -19,6 +19,22 @@
   const LEGACY_KEY = 'clutch-legacy-v1';
   function loadLegacy() { try { return JSON.parse(localStorage.getItem(LEGACY_KEY)) || { retired: 0, pending: 0 }; } catch (e) { return { retired: 0, pending: 0 }; } }
   function saveLegacy(l) { try { localStorage.setItem(LEGACY_KEY, JSON.stringify(l)); } catch (e) {} }
+  // 계정 레벨: 선수 저장과 따로 둬서 은퇴해도 이어진다
+  const ACCOUNT_KEY = 'clutch-account-v1';
+  function loadAccount() { try { return JSON.parse(localStorage.getItem(ACCOUNT_KEY)) || S.newAccount(); } catch (e) { return S.newAccount(); } }
+  const myLevel = () => S.accountLevel(loadAccount()).level;
+  // 레벨 경험 더하기 → 레벨업 안내 문장 (없으면 '')
+  function gainXp(amount) {
+    const r = S.addAccountXp(loadAccount(), amount);
+    try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(r.acc)); } catch (e) {}
+    if (!r.levelUp) return '';
+    return `🎉 레벨 업! 레벨 ${r.levelUp}` + ((u => u.length ? ` · ${u.map(id => S.ITEMS[id].name).join('·')} 잠금 해제!` : '')(r.unlocked.filter(id => !state || S.ITEMS[id].for(state.position))));
+  }
+  function levelBar() {
+    const a = S.accountLevel(loadAccount());
+    return `<div class="lv"><b>레벨 ${a.level}</b><div class="bar"><div style="width:${a.into / a.need * 100}%"></div></div><small class="sub">${a.into} / ${a.need}</small></div>`;
+  }
+  const levelUpCard = t => t ? `<div class="card notice levelup" style="text-align:center"><b>${esc(t)}</b></div>` : '';
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
   function stopGame() { if (current) { current.stop(); current = null; } }
   function render(html) { stopGame(); GameArt.setCheer(null); app.innerHTML = html; window.scrollTo(0, 0); }
@@ -188,7 +204,7 @@
   // ---------- 메인: 훈련하기 / 경기하기 ----------
   function statBlock(s) {
     const xp = state.xp[s], max = L.RULES.MAX_XP, pct = (xp / max) * 100;
-    return `<div class="stat"><div class="stat-head"><span>${STATS[s].icon} ${STATS[s].name}</span><span>${xp >= max ? 'MAX' : `경험치 ${xp}`} <small style="color:var(--muted)">/ ${max}</small></span></div>
+    return `<div class="stat"><div class="stat-head"><span>${STATS[s].icon} ${STATS[s].name}</span><span>${xp >= max ? 'MAX' : xp} <small style="color:var(--muted)">/ ${max}</small></span></div>
       <div class="bar"><div style="width:${Math.min(100, pct)}%"></div></div></div>`;
   }
   function hubScreen(note) {
@@ -204,6 +220,7 @@
         <p class="sub" style="margin:0">시즌 전적</p>
         <div class="big" style="font-size:32px">${S.recordText(rec)}</div>
         <p class="sub" style="margin:0">승률 ${S.winRate(rec)} · ${(x => `${x.label} ${x.value}`)(S.rateStat(state.games, state.position))} · 다음 시즌 리포트까지 ${S.REPORT_EVERY - (state.games.length % S.REPORT_EVERY)}경기</p>
+        ${levelBar()}
       </div>
       ${note ? `<div class="card notice">${esc(note)}</div>` : ''}
       <div class="card">
@@ -213,22 +230,22 @@
       </div>
       ${state.games.length ? `<div class="card"><b>최근 경기</b><ol class="log">
         ${state.games.slice(-5).reverse().map(g => `<li>${g.no}번째 · vs ${team(g.opp)} ${g.us}:${g.them} ${S.RESULT_LABEL[g.result]} · ${esc(g.line)}${g.look ? ` · 닮은꼴 ${esc(g.look)}` : ''}</li>`).join('')}</ol></div>` : ''}
-      <div class="card">${stats.map(statBlock).join('')}</div>
+      <div class="card"><b style="margin-top:0">📈 능력치</b>${stats.map(statBlock).join('')}</div>
       ${S.canRetire(state) ? `<div class="card" style="text-align:center"><h2 style="margin-top:0">🏆 모든 능력치 만렙!</h2>
         <p class="sub" style="margin:0 0 10px">경기를 더 해도 되고, 만족스러우면 은퇴해서 ${state.number}번을 ${team(state.team)} 영구결번으로 남길 수 있어요. 은퇴하면 이 선수로는 더 못 뛰어요.</p>
         <button class="btn" id="retire">은퇴하기</button></div>` : ''}
       <div class="card">
         <h2 style="margin-top:0">🏋️ 훈련하기</h2>
-        <p class="sub" style="margin:0 0 10px">미니게임 점수만큼 경험치가 쌓이고, 경험치가 높을수록 경기가 쉬워져요.</p>
+        <p class="sub" style="margin:0 0 10px">미니게임 점수만큼 능력치가 오르고(+레벨 경험 10), 능력치가 높을수록 경기가 쉬워져요.</p>
         <div class="train-btns">${stats.map(s => `<button class="btn" data-stat="${s}">${STATS[s].icon} ${STATS[s].training}</button>`).join('')}</div>
       </div>
       <div class="card wallet">
         <div class="wallet-row"><span class="coin">🪙 ${state.coins} 코인</span></div>
         ${state.mission && state.mission.accepted ? `<p class="sub" style="margin:6px 0 0">진행 중인 미션: <b style="display:inline">${esc(state.mission.goal)}</b> (+${state.mission.reward}코인)</p>` : ''}
         <p class="sub" style="margin:10px 0 4px">🛒 상점 · 경기 시작 전에 골라 쓰고, 그 경기만 효과가 있어요</p>
-        <div class="gear-list">${S.itemsFor(state.position).map(id => { const g = S.ITEMS[id], n = state.items[id];
-          return `<div class="gear${n ? ' owned' : ''}"><span>${g.icon} <b style="display:inline">${g.name}</b> <small class="sub">${n ? `${n}개 보유` : ''}</small><br><small class="sub">${esc(g.desc(state.position))}</small></span>
-            <button class="btn small" data-buy="${id}" ${state.coins < g.price ? 'disabled' : ''}>${g.price}코인</button></div>`; }).join('')}</div>
+        <div class="gear-list">${S.itemsFor(state.position).map(id => { const g = S.ITEMS[id], n = state.items[id], lock = S.itemLocked(id, myLevel());
+          return `<div class="gear${n ? ' owned' : ''}${lock ? ' locked' : ''}"><span>${lock ? '🔒' : g.icon} <b style="display:inline">${g.name}</b> <small class="sub">${n ? `${n}개 보유` : ''}</small><br><small class="sub">${esc(g.desc(state.position))}</small></span>
+            ${lock ? `<span class="tag">레벨 ${g.unlock}부터</span>` : `<button class="btn small" data-buy="${id}" ${state.coins < g.price ? 'disabled' : ''}>${g.price}코인</button>`}</div>`; }).join('')}</div>
       </div>
       <div class="card" id="league" style="display:none"></div>
       <div class="row"><button class="btn ghost small" id="guide">게임 안내 보기</button>
@@ -237,7 +254,7 @@
         <button class="btn ghost small" id="quit">처음으로</button></div>`);
     $('#play').onclick = matchIntro;
     app.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
-      state = S.buyItem(state, b.dataset.buy); save(); hubScreen(`${S.ITEMS[b.dataset.buy].icon} ${S.ITEMS[b.dataset.buy].name} 1개를 샀어요! 경기 시작 전에 쓸 수 있어요.`);
+      state = S.buyItem(state, b.dataset.buy, myLevel()); save(); hubScreen(`${S.ITEMS[b.dataset.buy].icon} ${S.ITEMS[b.dataset.buy].name} 1개를 샀어요! 경기 시작 전에 쓸 수 있어요.`);
     });
     $('#retiredList').onclick = () => showRetired(state.team);
     if ($('#retire')) $('#retire').onclick = () => {
@@ -268,7 +285,7 @@
     back.innerHTML = `<div class="bubble" role="dialog" aria-modal="true" aria-label="오늘의 미션">
       <div class="bubble-title">📢 새 미션!</div>
       <p class="bubble-text" id="mText">${m.text ? esc(m.text) : '<span class="dots">코치가 미션을 고르는 중</span>'}</p>
-      <div class="bubble-goal"><span>🎯 ${esc(m.goal)}</span><span class="coin">+${m.reward}🪙</span></div>
+      <div class="bubble-goal"><span>🎯 ${esc(m.goal)}</span><span class="coin">+${m.reward}🪙 · 레벨 +${S.ACCOUNT.MISSION}</span></div>
       <p class="sub" style="margin:0 0 10px">${m.scope === 'train' ? '그 훈련을 하면 바로 결과가 나와요.' : '다음 경기 한 번으로 성공·실패가 정해져요.'} 수락해야 훈련과 경기를 할 수 있어요.</p>
       <button class="btn orange" id="mOk">미션 수락!</button></div>`;
     document.body.appendChild(back);
@@ -286,7 +303,7 @@
   }
   // 미션 결과 카드 (경기 결과·훈련 결과 화면)
   const missionCard = o => o ? `<div class="card mission-${o.success ? 'ok' : 'fail'}" style="text-align:center">
-    <b>${o.success ? '🎉 미션 성공!' : '😢 미션 실패'}</b><p style="margin:4px 0 0">${esc(o.goal)}${o.success ? ` · <b style="display:inline">+${o.reward}코인</b>` : ' · 다음 미션에서 다시!'}</p></div>` : '';
+    <b>${o.success ? '🎉 미션 성공!' : '😢 미션 실패'}</b><p style="margin:4px 0 0">${esc(o.goal)}${o.success ? ` · <b style="display:inline">+${o.reward}코인 · 레벨 경험 +${S.ACCOUNT.MISSION}</b>` : ' · 다음 미션에서 다시!'}</p></div>` : '';
 
   // 게임 안내창: 경험치, 경기 효과
   function showGuide(onClose) {
@@ -360,8 +377,9 @@
       $('#retMsg').textContent = `${team(state.team)} ${e.number}번은 이제 영구결번이에요. 수고 많았어요, ${e.name} 선수!`;
       const myTeam = state.team; clearSave(); state = null;
       const lg = loadLegacy(); lg.retired++; lg.pending++; saveLegacy(lg);
+      const up = gainXp(S.ACCOUNT.RETIRE);
       const b = S.legacyBonus(lg.pending);
-      $('#retMsg').textContent += ` 🎁 다음 선수는 ${b.coins}코인과 치어리더 ${b.cheer}장을 받고 시작해요.`;
+      $('#retMsg').textContent += ` 🎁 다음 선수는 ${b.coins}코인과 치어리더 ${b.cheer}장을 받고 시작해요. 은퇴 보너스로 레벨 경험 +${S.ACCOUNT.RETIRE}!${up ? ' ' + up : ''}`;
       show('#retDone', '#retHome');
       $('#retDone').onclick = () => showRetired(myTeam);
       $('#retHome').onclick = startScreen;
@@ -414,6 +432,7 @@
     const { state: s, result } = S.train(state, stat, score);
     const mr = S.resolveMission(s, { type: 'train', stat, score: result.score });
     state = mr.state;
+    const up = gainXp(S.ACCOUNT.TRAIN + (mr.outcome && mr.outcome.success ? S.ACCOUNT.MISSION : 0));
     const notes = [];
     if (typeof cleared === 'number') {
       const b = S.recordBest(state, cleared); state = b.state;
@@ -425,10 +444,11 @@
       <div class="card" style="text-align:center">
         <p class="sub" style="margin:0">${STATS[stat].training} 결과</p>
         <div class="big">${result.score}<small style="font-size:20px;color:var(--muted)"> / 50점</small></div>
-        <p style="font-size:20px;margin:4px 0">경험치 <b>+${result.xpGain}</b> <small class="sub">(${STATS[stat].name} ${state.xp[stat]} / ${L.RULES.MAX_XP})</small></p>
+        <p style="font-size:20px;margin:4px 0">${STATS[stat].name} <b>+${result.xpGain}</b> <small class="sub">(능력치 ${state.xp[stat]} / ${L.RULES.MAX_XP})</small></p>
+        <p class="sub" style="margin:0">레벨 경험 +${S.ACCOUNT.TRAIN}${mr.outcome && mr.outcome.success ? ` · 미션 성공 +${S.ACCOUNT.MISSION}` : ''}</p>
         ${notes.length ? `<p class="sub">${notes.join(' / ')}</p>` : ''}
         <button class="btn orange" id="next">메인으로</button>
-      </div>${missionCard(mr.outcome)}`);
+      </div>${levelUpCard(up)}${missionCard(mr.outcome)}`);
     $('#next').onclick = hubScreen;
   }
 
@@ -438,20 +458,20 @@
     render(`
       <h1 style="text-align:center">${team(state.team)}<br><small style="font-size:18px">vs</small><br>${team(opp)}</h1>
       <div class="card"><b>${state.games.length + 1}번째 경기 · 선발 ${POSITIONS[state.position].name} ${esc(state.name)}</b>
-        <p class="sub" style="margin:4px 0 0">${st.map(s => `${STATS[s].name} 경험치 ${state.xp[s]}`).join(' · ')}</p>
+        <p class="sub" style="margin:4px 0 0">능력치 ${st.map(s => `${STATS[s].name} ${state.xp[s]}`).join(' · ')}</p>
         <p style="margin:8px 0 0">${state.position === 'pitcher'
-          ? '타자마다 제구 1구로 승부해요. 구속·제구 경험치가 높으면 목표 칸을 놓쳐도 범타가 잘 나오고, 체력 경험치가 높으면 더 오래 던져요.'
-          : `타석마다 타격 1번(파울은 2번까지 다시), 수비 기회마다 ${STATS[st[1]].training} 1번을 해요. 경험치가 높을수록 공이 느리고 판정이 넓어져요.`}</p>
+          ? '타자마다 제구 1구로 승부해요. 구속·제구 능력치가 높으면 목표 칸을 놓쳐도 범타가 잘 나오고, 체력 능력치가 높으면 더 오래 던져요.'
+          : `타석마다 타격 1번(파울은 2번까지 다시), 수비 기회마다 ${STATS[st[1]].training} 1번을 해요. 능력치가 높을수록 공이 느리고 판정이 넓어져요.`}</p>
         <p class="sub" style="margin:6px 0 0">9회까지 동점이면 12회까지 연장, 그래도 같으면 무승부예요.</p></div>
       ${state.mission && state.mission.accepted && state.mission.scope === 'game' ? `<div class="card"><b>🎯 미션: ${esc(state.mission.goal)}</b><p class="sub" style="margin:4px 0 0">성공하면 +${state.mission.reward}코인</p></div>` : ''}
       <div class="card"><b>🛒 이번 경기에 쓸 아이템</b>
-        ${(own => own.length ? own.map(id => `<label class="check"><input type="checkbox" data-use="${id}"> ${S.ITEMS[id].icon} ${S.ITEMS[id].name} (${esc(S.ITEMS[id].desc(state.position))}) · ${state.items[id]}개 보유</label>`).join('')
+        ${(own => own.length ? own.map(id => S.itemLocked(id, myLevel()) ? `<p class="sub" style="margin:4px 0 0">🔒 ${S.ITEMS[id].name} ${state.items[id]}개는 레벨 ${S.ITEMS[id].unlock}부터 쓸 수 있어요.</p>` : `<label class="check"><input type="checkbox" data-use="${id}"> ${S.ITEMS[id].icon} ${S.ITEMS[id].name} (${esc(S.ITEMS[id].desc(state.position))}) · ${state.items[id]}개 보유</label>`).join('')
           : '<p class="sub" style="margin:4px 0 0">가진 아이템이 없어요. 메인 화면 상점에서 코인으로 살 수 있어요.</p>')(S.itemsFor(state.position).filter(id => state.items[id] > 0))}</div>
       <div class="row"><button class="btn orange" id="play">경기 시작!</button>
         <button class="btn ghost small" id="back">메인으로</button></div>`);
     $('#play').onclick = () => {
       const ids = [...app.querySelectorAll('[data-use]:checked')].map(c => c.dataset.use);
-      if (ids.length) { const r = S.useItems(state, ids); state = r.state; save(); return liveGameScreen(r.setup, opp); }
+      if (ids.length) { const r = S.useItems(state, ids, myLevel()); state = r.state; save(); return liveGameScreen(r.setup, opp); }
       liveGameScreen(setup, opp);
     };
     $('#back').onclick = hubScreen;
@@ -505,15 +525,16 @@
       state = S.recordGame(state, score, game);
       const mr = S.resolveMission(state, { type: 'game', game, score });
       state = mr.state; save();
+      const up = mr.outcome && mr.outcome.success ? gainXp(S.ACCOUNT.MISSION) : '';
       leagueApi({ team: state.team, opponent: opp, result: score.result, us: score.usRuns, them: score.themRuns });
-      resultScreen(game, score, opp, mr.outcome, state.coins - coinsBefore);
+      resultScreen(game, score, opp, mr.outcome, state.coins - coinsBefore, up);
     }
     head();
     $('#start').onclick = () => { $('#ov').remove(); step(); };
   }
 
   // ---------- 경기 후: 이닝별 점수판 + 오늘의 닮은꼴 KBO 선수(AI 이유) ----------
-  async function resultScreen(game, score, opp, outcome, coinGain) {
+  async function resultScreen(game, score, opp, outcome, coinGain, up) {
     const n = score.us.length, cols = Array.from({ length: n }, (_, i) => i + 1), no = state.games.length;
     const row = (name, arr, total, me) => `<tr${me ? ' class="me"' : ''}><th>${name}</th>${arr.map(r => `<td>${r}</td>`).join('')}<td class="r">${total}</td></tr>`;
     const label = S.RESULT_LABEL[score.result];
@@ -525,7 +546,7 @@
         <p style="font-size:24px;margin:0">${score.usRuns} : ${score.themRuns}</p>
         ${coinGain ? `<p class="coin" style="margin:6px 0 0">+${coinGain}코인 (보유 ${state.coins})</p>` : ''}
       </div>
-      ${missionCard(outcome)}
+      ${missionCard(outcome)}${levelUpCard(up)}
       <div class="card" style="overflow-x:auto"><table class="linescore">
         <tr><th></th>${cols.map(c => `<th>${c}</th>`).join('')}<th class="r">R</th></tr>
         ${row(team(opp), score.them, score.themRuns, false)}
@@ -574,7 +595,7 @@
       </div>
       <div class="card"><b>코치 한마디</b><p id="coach">${report.coach ? esc(report.coach) : '코치가 경기 기록을 살펴보는 중...'}</p></div>
       <div class="card"><b>이 기간 훈련 ${report.trainings}회</b>
-        ${stats.map(s => `<div class="stat"><div class="stat-head"><span>${STATS[s].icon} ${STATS[s].training} ${report.counts[s]}회</span><span>경험치 ${report.xp[s]} <small class="sub">(+${report.gains[s]})</small></span></div></div>`).join('')}</div>
+        ${stats.map(s => `<div class="stat"><div class="stat-head"><span>${STATS[s].icon} ${STATS[s].training} ${report.counts[s]}회</span><span>능력치 ${report.xp[s]} <small class="sub">(+${report.gains[s]})</small></span></div></div>`).join('')}</div>
       <div class="card" style="text-align:center"><b>지금 나와 닮은 KBO 선수</b>
         <div><span class="tag">${esc(m.type || '')}</span></div>
         <div class="match-name">${esc(m.name || '')}</div>

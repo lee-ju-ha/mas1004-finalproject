@@ -260,15 +260,15 @@
   // stats(position): 경기에서 올려 주는 능력. 야수는 배트·글러브, 투수는 글러브·로진
   const defStat = p => POSITIONS[p].stats.find(s => s !== 'batting' && s !== 'stamina');
   const GEAR = {
-    bat:   { name: '골든 배트', icon: '🏏', price: 50, for: p => p !== 'pitcher', stats: () => ['batting'], desc: () => '타격 +1레벨' },
-    glove: { name: '골든 글러브', icon: '🧤', price: 50, for: () => true,
+    bat:   { name: '골든 배트', icon: '🏏', price: 50, unlock: 5, for: p => p !== 'pitcher', stats: () => ['batting'], desc: () => '타격 +1단계' },
+    glove: { name: '골든 글러브', icon: '🧤', price: 50, unlock: 5, for: () => true,
       stats: p => [p === 'pitcher' ? 'velo' : defStat(p)],
-      desc: p => p === 'pitcher' ? '공을 감춰 구속 +1레벨' : `${DATA.STATS[defStat(p)].name} +1레벨` },
-    rosin: { name: '골든 로진', icon: '🧂', price: 50, for: p => p === 'pitcher', stats: () => ['control'], desc: () => '제구 +1레벨' },
+      desc: p => p === 'pitcher' ? '공을 감춰 구속 +1단계' : `${DATA.STATS[defStat(p)].name} +1단계` },
+    rosin: { name: '골든 로진', icon: '🧂', price: 50, unlock: 5, for: p => p === 'pitcher', stats: () => ['control'], desc: () => '제구 +1단계' },
   };
   // 상점 물건 (치어리더 + 포지션별 장비). 모두 한 경기에 한 개씩 쓰면 없어진다
   const ITEMS = {
-    cheer: { name: '치어리더', icon: '📣', price: ECON.CHEER_PRICE, for: () => true, stats: p => POSITIONS[p].stats.slice(), desc: () => `모든 능력 +${ECON.CHEER_BOOST}레벨`, boost: ECON.CHEER_BOOST },
+    cheer: { name: '치어리더', icon: '📣', price: ECON.CHEER_PRICE, unlock: 10, for: () => true, stats: p => POSITIONS[p].stats.slice(), desc: () => `모든 능력 +${ECON.CHEER_BOOST}단계`, boost: ECON.CHEER_BOOST },
     ...Object.fromEntries(Object.entries(GEAR).map(([id, g]) => [id, { ...g, boost: ECON.GEAR_BOOST }])),
   };
   const gearFor = position => Object.keys(GEAR).filter(id => GEAR[id].for(position));
@@ -291,24 +291,42 @@
     s.coins += bonus.coins; s.items.cheer += bonus.cheer; s.legacy = bonus.coins || bonus.cheer ? bonus : null;
     return s;
   }
-  function buyItem(state, id) {
+  // 계정 레벨이 모자라면 잠김 (골든 장비 5레벨, 치어리더 10레벨: 12/13 사용자 결정)
+  const itemLocked = (id, level) => (level || 1) < ITEMS[id].unlock;
+  function buyItem(state, id, level = 1) {
     const it = ITEMS[id], s = migrate(clone(state));
     if (!it || !it.for(s.position)) throw new Error('item not for position');
+    if (itemLocked(id, level)) throw new Error('locked');
     if (s.coins < it.price) throw new Error('not enough coins');
     s.coins -= it.price; s.items[id]++;
     return s;
   }
   // 고른 물건을 1개씩 쓰고, 경기 능력을 올린 setup을 돌려준다 (최대 레벨에서 멈춤)
-  function useItems(state, ids) {
+  function useItems(state, ids, level = 1) {
     const s = migrate(clone(state)), setup = matchSetup(s), used = [];
     for (const id of new Set(ids || [])) {
       const it = ITEMS[id];
-      if (!it || !it.for(s.position) || s.items[id] < 1) throw new Error('cannot use ' + id);
+      if (!it || !it.for(s.position) || s.items[id] < 1 || itemLocked(id, level)) throw new Error('cannot use ' + id);
       s.items[id]--; used.push(id);
       for (const st of it.stats(s.position)) if (st in setup.levels) setup.levels[st] = Math.min(L.RULES.MAX_LEVEL, setup.levels[st] + it.boost);
     }
     setup.items = used;
     return { state: s, setup };
+  }
+
+  // ---------- 계정 레벨 (12/13): 선수가 은퇴해도 이어짐. 훈련으로만 쌓이고 경기는 코인만 준다 ----------
+  const ACCOUNT = { PER_LEVEL: 100, TRAIN: 10, MISSION: 20, RETIRE: 100 };
+  function newAccount() { return { xp: 0 }; }
+  function accountLevel(acc) {
+    const xp = Math.max(0, (acc && acc.xp) || 0);
+    return { level: 1 + Math.floor(xp / ACCOUNT.PER_LEVEL), into: xp % ACCOUNT.PER_LEVEL, need: ACCOUNT.PER_LEVEL };
+  }
+  // 돌려주는 값: { acc, gained, levelUp(새 레벨, 없으면 0), unlocked(이번에 풀린 아이템 id들) }
+  function addAccountXp(acc, amount) {
+    const before = accountLevel(acc).level, next = { ...(acc || newAccount()), xp: ((acc && acc.xp) || 0) + amount };
+    const after = accountLevel(next).level;
+    const unlocked = Object.keys(ITEMS).filter(id => ITEMS[id].unlock > before && ITEMS[id].unlock <= after);
+    return { acc: next, gained: amount, levelUp: after > before ? after : 0, unlocked };
   }
 
   // 미션: 숫자(목표·보상)는 게임이 정하고, AI는 말풍선 문장만 만든다. 수락해야 훈련·경기를 할 수 있다
@@ -370,8 +388,10 @@
   function economyGuide(position = 'infielder') {
     return { title: '🪙 코인·미션', items: [
       `말풍선 미션을 수락해야 훈련·경기를 할 수 있어요. 성공하면 코인을 받아요.`,
+      `레벨: 훈련 한 번 +${ACCOUNT.TRAIN}, 미션 성공 +${ACCOUNT.MISSION}, 은퇴 +${ACCOUNT.RETIRE}. ${ACCOUNT.PER_LEVEL}마다 레벨이 올라요. 선수가 은퇴해도 레벨은 그대로예요.`,
+      `골든 장비는 ${GEAR.bat.unlock}레벨, 치어리더는 ${ITEMS.cheer.unlock}레벨부터 살 수 있어요.`,
       `경기 승리 +${ECON.GAME_COINS.W} · 무승부 +${ECON.GAME_COINS.D} · 패배 +${ECON.GAME_COINS.L} 코인.`,
-      `치어리더(${ECON.CHEER_PRICE}코인)는 그 경기 동안 모든 능력 +${ECON.CHEER_BOOST}레벨이에요.`,
+      `치어리더(${ECON.CHEER_PRICE}코인)는 그 경기 동안 모든 능력 +${ECON.CHEER_BOOST}단계예요.`,
       `${gearFor(position).map(id => `${GEAR[id].name}(${GEAR[id].desc(position)})`).join(', ')}: 하나에 ${GEAR[gearFor(position)[0]].price}코인. 아이템은 모두 경기 시작 전에 골라 쓰고, 한 경기만 효과가 있어요.`,
       `은퇴해서 영구결번을 남기면 다음 선수가 ${ECON.LEGACY_COINS}코인과 치어리더 ${ECON.LEGACY_CHEER}장을 들고 시작해요.`,
     ] };
@@ -382,7 +402,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, buyItem, useItems, MISSIONS, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, itemLocked, buyItem, useItems, ACCOUNT, newAccount, accountLevel, addAccountXp, MISSIONS, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;
