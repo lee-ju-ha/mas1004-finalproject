@@ -281,8 +281,8 @@
     if (!m || m.accepted || document.querySelector('.bubble-back')) return;
     const back = document.createElement('div');
     back.className = 'modal-back bubble-back';
-    back.innerHTML = `<div class="bubble" role="dialog" aria-modal="true" aria-label="오늘의 미션">
-      <div class="bubble-title">📢 새 미션!</div>
+    back.innerHTML = `<div class="bubble${m.from === 'rival' ? ' rival' : ''}" role="dialog" aria-modal="true" aria-label="오늘의 미션">
+      <div class="bubble-title">${(S.MISSION_FROM[m.from] || S.MISSION_FROM.coach).title}${m.from === 'rival' ? ` <small>· ${team(state.nextOpp)}</small>` : ''}</div>
       <p class="bubble-text" id="mText">${m.text ? esc(m.text) : '<span class="dots">코치가 미션을 고르는 중</span>'}</p>
       <div class="bubble-goal"><span>🎯 ${esc(m.goal)}</span><span class="coin">+${m.reward}🪙 · 레벨 +${S.ACCOUNT.MISSION}</span></div>
       <p class="sub" style="margin:0 0 10px">${m.scope === 'train' ? '그 훈련을 하면 바로 결과가 나와요.' : '다음 경기 한 번으로 성공·실패가 정해져요.'} 수락해야 훈련과 경기를 할 수 있어요.</p>

@@ -197,3 +197,9 @@ label.check { display: flex; gap: 8px; align-items: center; margin-top: 6px; fon
 .lv .bar { flex: 1; margin: 0; }
 .gear.locked { opacity: .6; }
 .levelup b { margin-top: 0; color: var(--accent-2); }
+/* 라이벌 말풍선: 어두운 색으로 코치와 구분 */
+.bubble.rival { background: #2a1416; color: #fbe9ea; }
+.bubble.rival::before { border-top-color: #2a1416; }
+.bubble.rival .bubble-title { color: #ff6b6b; }
+.bubble.rival .bubble-goal { background: #4a1f24; }
+.bubble.rival .sub { color: #d9a7ab; }

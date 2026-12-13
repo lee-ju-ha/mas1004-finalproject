@@ -380,3 +380,21 @@ test('계정 레벨: 훈련 10·미션 20·은퇴 100, 100마다 레벨업, 아�
   assert.ok(S.useItems(st, ['cheer', 'bat'], 10).setup.levels.batting === 3);
   assert.ok(S.itemLocked('glove', 4) && !S.itemLocked('glove', 5));
 });
+
+test('미션: 코치·라이벌이 섞여 나오고, AI 없을 때 문장은 4문장', () => {
+  const rng = seeded(9), st = S.newCareer('주하', 'kia', 'infielder', null, 7);
+  const froms = new Set();
+  for (let i = 0; i < 40; i++) froms.add(S.pickMission(st, rng).from);
+  assert.deepStrictEqual([...froms].sort(), ['coach', 'rival']);
+  for (const from of ['coach', 'rival']) {
+    const m = { ...S.makeMission('hits', 2, 45), from };
+    const t = S.fallbackMission(st, m);
+    assert.ok(t.includes(m.goal) && t.includes('45코인'));
+    assert.strictEqual(t.split(/[.?!](\s|$)/).filter(x => x && x.trim()).length, 4, t);
+  }
+  const old = S.newCareer('주하', 'kia', 'infielder', null, 7); old.mission = { ...S.makeMission('win', null, 30) }; delete old.mission.from;
+  assert.strictEqual(S.migrate(old).mission.from, 'coach');
+  const P = require('../js/prompts.js');
+  const p = P.buildPrompt('mission', { state: st, mission: { ...S.makeMission('win', null, 30), from: 'rival' }, ctx: { opp: '대구 사자즈' } });
+  assert.ok(p.system.includes('라이벌') && p.user.includes('4문장'));
+});

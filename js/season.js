@@ -227,7 +227,9 @@
   }
   function fallbackTodayReason(state, game, m) {
     const who = `${m.player.style} ${m.player.name} 선수(${m.player.type})`;
-    return m.hook ? `오늘 ${m.hook}! ${who}를 닮은 경기였어요.` : `오늘은 쉽지 않은 경기였어요. 그래도 ${who}처럼 다음 경기에서 반등해 봐요.`;
+    const rec = m.player.record ? ` ${m.player.name} 선수의 2026 시즌은 ${m.player.record}였죠.` : '';
+    return m.hook ? `오늘 ${m.hook}! ${who}를 닮은 경기였어요.${rec} 이 흐름 그대로 다음 경기도 기대해 볼게요.`
+      : `오늘은 쉽지 않은 경기였어요. 그래도 ${who}처럼 다음 경기에서 반등해 봐요.${rec || ' 훈련으로 능력치를 올리면 경기가 한결 쉬워져요.'}`;
   }
 
   // ---------- 은퇴·영구결번 ----------
@@ -281,6 +283,7 @@
     for (const id of Object.keys(ITEMS)) if (typeof state.items[id] !== 'number') state.items[id] = 0;
     if (state.gear) { for (const id of Object.keys(state.gear)) if (state.gear[id] && id in state.items) state.items[id]++; delete state.gear; }
     if (state.mission === undefined) state.mission = null;
+    if (state.mission && !state.mission.from) state.mission.from = 'coach';
     if (!state.missionLog) state.missionLog = { done: 0, failed: 0 };
     return state;
   }
@@ -343,7 +346,14 @@
     win:      { scope: 'game', who: 'all', goal: () => '다음 경기 팀 승리', ok: (g, sc) => sc.result === 'W' },
     train:    { scope: 'train', who: 'all', goal: (n, stat) => `${DATA.STATS[stat].training}에서 ${n}점 이상`, ok: (score, n) => score >= n },
   };
+  // 미션을 주는 사람: 우리 팀 코치 또는 다음 상대 팀 라이벌 (반반, 12/14 사용자 아이디어)
+  const MISSION_FROM = { coach: { title: '📢 코치의 미션' }, rival: { title: '🔥 라이벌의 도발' } };
   function pickMission(state, rng = Math.random) {
+    const m = pickMissionGoal(state, rng);
+    m.from = rng() < 0.5 ? 'rival' : 'coach';
+    return m;
+  }
+  function pickMissionGoal(state, rng) {
     const P = state.position === 'pitcher', lv = state.levels, ri = (a, b) => a + Math.floor(rng() * (b - a + 1));
     if (rng() < 0.3) {
       const stats = POSITIONS[state.position].stats, stat = stats[Math.floor(rng() * stats.length)];
@@ -359,7 +369,7 @@
   }
   function makeMission(kind, target, reward, stat) {
     const m = MISSIONS[kind];
-    return { kind, scope: m.scope, target, stat: stat || null, reward, goal: m.goal(target, stat), accepted: false, text: null };
+    return { kind, scope: m.scope, target, stat: stat || null, reward, goal: m.goal(target, stat), from: 'coach', accepted: false, text: null };
   }
   // ev: { type: 'game', game, score } 또는 { type: 'train', stat, score }
   // 이번 일로 미션이 끝나면 { state(미션 비움·보상 반영), outcome: { success, reward, goal } }, 상관없으면 outcome null
@@ -374,9 +384,30 @@
     return { state: s, outcome: { success, reward: success ? m.reward : 0, goal: m.goal } };
   }
   function acceptMission(state) { const s = clone(state); s.mission.accepted = true; return s; }
+  // 받침에 따라 은/는, 이/가 고르기
+  const josa = (w, withB, noB) => {
+    const t = String(w), ch = t[t.length - 1], c = t.charCodeAt(t.length - 1);
+    const batchim = /\d/.test(ch) ? '0136780'.includes(ch) : c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 > 0; // 숫자는 읽는 소리로 (영·일·삼·육·칠·팔)
+    return t + (batchim ? withB : noB);
+  };
+  // AI가 없을 때 말풍선 문장 (4문장: 지난 경기 → 능력치 → 미션 → 한마디). 코치는 따뜻한 응원, 라이벌은 거만한 도발 (말투가 확실히 달라야 함, 사용자 강조)
   function fallbackMission(state, m) {
-    const intro = m.scope === 'train' ? `${DATA.STATS[m.stat].training} 감각을 한번 끌어올려 보자.` : `다음 상대는 ${teamById(state.nextOpp).name}!`;
-    return `${intro} ${m.goal}, 해내면 ${m.reward}코인이야. 할 수 있지?`;
+    const last = state.games[state.games.length - 1], opp = teamById(state.nextOpp).name;
+    const stats = POSITIONS[state.position].stats, top = stats.slice().sort((a, b) => state.xp[b] - state.xp[a])[0];
+    const low = stats.slice().sort((a, b) => state.xp[a] - state.xp[b])[0];
+    const T = DATA.STATS[top].name, Lw = DATA.STATS[low].name, score = last ? `${last.us}:${last.them} ${RESULT_LABEL[last.result]}` : '';
+    if (m.from === 'rival') return [
+      !last ? '네가 이번에 새로 들어왔다는 신인이냐?' : last.result === 'W' ? `지난 경기 ${score}? 운이 좋았던 거겠지.` : `지난 경기 ${score}, 관중석에서 아주 잘 봤다.`,
+      state.xp[top] > 0 ? `${josa(`${T} ${state.xp[top]}`, '은', '는')} 그럭저럭인데 ${josa(`${Lw} ${state.xp[low]}`, '은', '는')} 좀 심하지 않냐?` : '능력치가 전부 0이던데, 그걸로 프로 무대에 서겠다고?',
+      `우리 ${opp} 상대로 '${m.goal}', 정말 해낼 수 있겠어?`,
+      `성공하면 ${m.reward}코인은 인정해 주지, 근데 아마 못 할걸.`,
+    ].join(' ');
+    return [
+      !last ? '이제 막 시즌을 시작했구나, 반가워!' : last.result === 'W' ? `지난 경기 ${score}, 정말 잘했어!` : `지난 경기 ${score}였지만 고개 숙일 필요 없어.`,
+      state.xp[top] > 0 ? `${T} 능력치가 ${state.xp[top]}까지 올라온 게 보여, ${josa(Lw, '만', '만')} 조금 더 챙기면 완벽하겠어.` : '능력치는 지금부터 하나씩 차근차근 쌓아 가면 돼.',
+      `이번 미션은 ${josa(`'${m.goal}'`.slice(0, -1), '\'으로', '\'로')} 가 보자.`,
+      `해내면 ${m.reward}코인 줄게, 난 너를 믿는다!`,
+    ].join(' ');
   }
   // 체력 단련(무한 러너) 최고 기록: 넘은 장애물 개수
   function recordBest(state, cleared) {
@@ -402,7 +433,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, itemLocked, buyItem, useItems, ACCOUNT, newAccount, accountLevel, addAccountXp, MISSIONS, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, itemLocked, buyItem, useItems, ACCOUNT, newAccount, accountLevel, addAccountXp, MISSIONS, MISSION_FROM, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;

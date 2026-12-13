@@ -50,9 +50,9 @@ function buildPrompt(kind, payload) {
   if (kind === 'today') {
     const m = payload.look, p = m.player, x = payload.match;
     return {
-      maxTokens: 300,
+      maxTokens: 500,
       system: `${SYSTEM_BASE} 너는 친근한 야구 해설위원이다.`,
-      user: `선수 이름: ${name} / 포지션: ${POSITIONS[state.position].name}\n오늘 시즌 ${x.no}번째 경기 ${clean(x.myTeam)} 대 ${clean(x.opp)}, 최종 스코어 ${x.us}:${x.them} (${x.resultLabel}).\n오늘 이 선수의 기록: ${L.lineSummary(payload.game)}\n${m.hook ? `가장 눈에 띈 점: ${clean(m.hook, 40)}` : '오늘은 눈에 띄는 기록이 없었다.'}\n\n오늘 경기만 보고 고른 닮은 실제 KBO 선수: ${clean(p.name)}(${clean(p.type)}). 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n오늘 기록을 근거로 왜 이 선수를 닮았는지 2문장, 전체 100자 이내로 써라. 위 정보 외에 실제 선수나 경기에 대한 새로운 사실은 쓰지 마라.`,
+      user: `선수 이름: ${name} / 포지션: ${POSITIONS[state.position].name}\n오늘 시즌 ${x.no}번째 경기 ${clean(x.myTeam)} 대 ${clean(x.opp)}, 최종 스코어 ${x.us}:${x.them} (${x.resultLabel}).\n오늘 이 선수의 기록: ${L.lineSummary(payload.game)}\n${m.hook ? `가장 눈에 띈 점: ${clean(m.hook, 40)}` : '오늘은 눈에 띄는 기록이 없었다.'}\n\n오늘 경기만 보고 고른 닮은 실제 KBO 선수: ${clean(p.name)}(${clean(p.type)}). 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n오늘 기록을 근거로 왜 이 선수를 닮았는지 정확히 3문장, 전체 180자 이내로 써라. 1문장은 오늘 기록, 2문장은 그 선수의 특징이나 2026 기록과 닮은 점, 3문장은 다음 경기 응원으로 끝내라. 위 정보 외에 실제 선수나 경기에 대한 새로운 사실은 쓰지 마라.`,
     };
   }
 
@@ -92,11 +92,15 @@ function buildPrompt(kind, payload) {
     };
   }
   if (kind === 'mission') {
-    const m = payload.mission, x = payload.ctx || {};
+    const m = payload.mission, x = payload.ctx || {}, rival = m.from === 'rival';
+    // 코치와 라이벌은 말투가 확실히 달라야 한다 (사용자 강조, 12/14)
+    const who = rival
+      ? `너는 다음 상대 팀 ${clean(x.opp)}의 거만한 라이벌 선수다. 반말로 비꼬고 도발한다. 상대를 깎아내리듯 말하고 자기 팀 자랑을 하며, "~냐?", "~거든", "~할걸", "~겠지" 같은 말끝을 쓴다. 응원이나 칭찬은 절대 하지 않는다(칭찬해도 비꼬듯). 욕설·외모·실제 인물 비하는 하지 않는다.`
+      : '너는 이 선수가 속한 프로야구 팀의 따뜻한 코치다. 반말로 다정하게 격려하고 믿어 준다. "~하자", "~해 보자", "믿는다", "잘했어" 같은 말을 쓰고, 부족한 점도 감싸 주듯 말한다. 비꼬거나 도발하지 않는다.';
     return {
-      maxTokens: 300,
-      system: `${SYSTEM_BASE} 너는 프로야구 팀의 열정적인 코치다. 반말로 짧고 신나게 말한다.`,
-      user: `${playerLine(state)}\n시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)${x.last ? `\n지난 경기: ${clean(x.last, 80)}` : ''}${x.opp ? `\n다음 상대: ${clean(x.opp)}` : ''}\n\n이 선수에게 줄 미션: ${clean(m.goal, 40)} (성공하면 ${m.reward}코인)\n\n이 미션을 내주는 말풍선 문장을 2문장, 전체 80자 이내로 써라. 첫 문장은 지금 선수 상황(전적, 지난 경기, 경험치 중 하나)을 짚고, 둘째 문장에서 미션 목표를 그대로 말하며 도전을 권해라. 목표 숫자나 보상을 바꾸지 마라.`,
+      maxTokens: 600,
+      system: `${SYSTEM_BASE} ${who}`,
+      user: `${playerLine(state)}\n시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)${x.last ? `\n지난 경기: ${clean(x.last, 120)}` : '\n아직 경기를 하지 않았다.'}${x.opp ? `\n다음 상대: ${clean(x.opp)}` : ''}\n\n이 선수에게 줄 미션: ${clean(m.goal, 40)} (성공하면 ${m.reward}코인)\n\n이 미션을 내주는 말풍선 문장을 정확히 4문장, 전체 200자 이내로 써라.\n1문장: 지난 경기 결과(없으면 시즌 시작)를 구체적으로 짚는다.\n2문장: 능력치(50점 만점) 중 높은 것이나 낮은 것을 숫자와 함께 짚는다.\n3문장: 미션 목표를 그대로 말한다.\n4문장: ${rival ? '"못 할걸" 식으로 도발하며' : '믿는다는 응원과 함께'} 보상 코인을 말한다.\n네 말투(${rival ? '거만한 라이벌의 도발' : '따뜻한 코치의 격려'})가 4문장 모두에서 분명히 드러나야 한다.\n목표 숫자나 보상을 바꾸지 마라.`,
     };
   }
   throw new Error('unknown kind');
