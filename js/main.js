@@ -208,6 +208,7 @@
       <div class="bar"><div style="width:${Math.min(100, pct)}%"></div></div></div>`;
   }
   function hubScreen(note) {
+    if (typeof note !== 'string') note = null; // 버튼 onclick으로 불리면 클릭 이벤트가 들어옴 → 무시
     teamColor(state.team);
     if (S.reportDue(state)) return seasonReportScreen();
     // 등번호가 없는 예전 저장이면 먼저 번호부터
