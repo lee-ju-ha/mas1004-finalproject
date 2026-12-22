@@ -496,3 +496,16 @@ test('아이템 발동 보장: 후반까지 안 터진 아이템은 꼭 발동, 
   assert.deepStrictEqual(back.refunded, ['bat', 'cheer']); // 수비도 실책 위기가 없었으니 치어리더도 돌려줌
   assert.deepStrictEqual([back.state.items.bat, back.state.items.cheer], [u.state.items.bat + 1, u.state.items.cheer + 1]);
 });
+
+test('코인·아이템은 선수가 바뀌어도 이어진다: 지갑으로 빼서 새 선수에게 더함, 은퇴 보상은 따로 더함 (12/22)', () => {
+  let old = S.newCareer('주하', 'kia', 'infielder', null, 2); old.coins = 137; old.items.bat = 2; old.items.cheer = 1;
+  const w = S.walletOf(old);
+  assert.deepStrictEqual(w, { coins: 137, items: { cheer: 1, bat: 2, glove: 0, rosin: 0 } });
+  const fresh = S.newCareer('주하', 'kia', 'pitcher', null, 7);
+  const next = S.applyLegacy(S.addWallet(fresh, S.mergeWallets(w, null)), S.legacyBonus(1));
+  assert.strictEqual(next.coins, 137 + S.ECON.LEGACY_COINS);
+  assert.strictEqual(next.items.cheer, 1 + S.ECON.LEGACY_CHEER);
+  assert.strictEqual(next.items.bat, 2); // 투수는 못 쓰지만 가지고는 있음
+  assert.deepStrictEqual(S.mergeWallets(w, w).coins, 274);
+  assert.strictEqual(S.addWallet(fresh, null).coins, 0);
+});

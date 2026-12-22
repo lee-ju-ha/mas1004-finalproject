@@ -35,6 +35,9 @@
     return `<div class="lv"><b>레벨 ${a.level}</b><div class="bar"><div style="width:${a.into / a.need * 100}%"></div></div><small class="sub">레벨 XP ${a.into} / ${a.need}</small></div>`;
   }
   const levelUpCard = t => t ? `<div class="card notice levelup" style="text-align:center"><b>${esc(t)}</b></div>` : '';
+  // 선수가 바뀌어도 이어지는 코인·아이템 (은퇴할 때 여기로 옮겨 두고, 새 선수가 생길 때 꺼냄)
+  const WALLET_KEY = 'clutch-wallet-v1';
+  function loadWallet() { try { return JSON.parse(localStorage.getItem(WALLET_KEY)); } catch (e) { return null; } }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
   function stopGame() { if (current) { current.stop(); current = null; } }
   function render(html) { stopGame(); GameArt.setCheer(null); app.innerHTML = html; window.scrollTo(0, 0); }
@@ -56,8 +59,8 @@
         <h2 style="margin-top:16px">새 시즌 시작</h2>
         <p class="sub" style="margin-bottom:10px">구단을 고르고 입단 테스트를 본 뒤 포지션을 골라요.</p>
         <button class="btn orange" id="go">구단 고르기</button>
-        ${(b => b.coins ? `<p class="sub" style="margin:8px 0 0">🎁 은퇴 보상: 새 선수는 ${b.coins}코인과 치어리더 ${b.cheer}장을 들고 시작해요.</p>` : '')(S.legacyBonus(loadLegacy().pending))}
-        ${saved ? '<p class="sub" style="margin:8px 0 0">새로 시작하면 이어하던 선수는 지워져요. 레벨과 레벨 XP는 그대로 이어져요.</p>' : ''}
+        ${(b => b.coins ? `<p class="sub" style="margin:8px 0 0">🎁 은퇴 보상: 새 선수는 가진 코인·아이템에 더해 ${b.coins}코인과 치어리더 ${b.cheer}장을 더 받아요.</p>` : '')(S.legacyBonus(loadLegacy().pending))}
+        ${saved ? '<p class="sub" style="margin:8px 0 0">새로 시작하면 이어하던 선수는 지워져요. 코인·아이템과 레벨은 그대로 이어져요.</p>' : ''}
       </div>
       <div class="row"><button class="btn ghost small" id="retiredList">영구결번</button></div>`);
     $('#retiredList').onclick = () => showRetired(saved && saved.team);
@@ -191,10 +194,16 @@
       b.classList.add('selected'); pos = b.dataset.pos; $('#go').disabled = false;
     });
     $('#go').onclick = () => {
-      state = S.newCareer(name, myTeam, pos, scores, newNumber);
+      // 이어지는 코인·아이템 = 은퇴한 선수가 남긴 지갑 + (은퇴 없이 새로 시작하면) 이어하던 선수의 지갑
+      const prev = load(), carry = S.mergeWallets(loadWallet(), prev ? S.walletOf(prev) : null);
+      state = S.addWallet(S.newCareer(name, myTeam, pos, scores, newNumber), carry);
+      try { localStorage.removeItem(WALLET_KEY); } catch (e) {}
+      const carried = [carry.coins ? `${carry.coins}코인` : '', ...Object.keys(carry.items).filter(id => carry.items[id]).map(id => `${S.ITEMS[id].name} ${carry.items[id]}개`)].filter(Boolean);
       const lg = loadLegacy(), bonus = S.legacyBonus(lg.pending);
       if (bonus.coins || bonus.cheer) { state = S.applyLegacy(state, bonus); lg.pending = 0; saveLegacy(lg); }
-      save(); hubScreen(state.legacy ? `🎁 은퇴 선배들의 선물! ${bonus.coins}코인과 치어리더 ${bonus.cheer}장을 받았어요.` : null);
+      save();
+      const notes = [carried.length ? `👛 이전 선수의 ${carried.join(', ')}${(c => (c.charCodeAt(0) - 0xac00) % 28 ? '을' : '를')(carried.join('').slice(-1))} 그대로 가져왔어요.` : '', state.legacy ? `🎁 은퇴 보상으로 ${bonus.coins}코인과 치어리더 ${bonus.cheer}장을 더 받았어요.` : ''].filter(Boolean);
+      hubScreen(notes.length ? notes.join(' ') : null);
     };
     $('#home').onclick = startScreen;
   }
@@ -406,11 +415,13 @@
       const fwc = ['#ffd23f', '#ff4d5e', '#6fd3ff', '#9be37a', S.TEAM_COLORS[state.team][0]];
       document.querySelectorAll('canvas.fireworks').forEach(c => fireworks(c, fwc, !c.classList.contains('page')));
       $('#retMsg').textContent = `${team(state.team)} ${e.number}번은 이제 영구결번이에요. 수고 많았어요, ${e.name} 선수!`;
-      const myTeam = state.team; clearSave(); state = null;
+      const myTeam = state.team;
+      try { localStorage.setItem(WALLET_KEY, JSON.stringify(S.mergeWallets(loadWallet(), S.walletOf(state)))); } catch (e) {} // 코인·아이템은 다음 선수에게
+      clearSave(); state = null;
       const lg = loadLegacy(); lg.retired++; lg.pending++; saveLegacy(lg);
       const up = gainXp(S.ACCOUNT.RETIRE);
       const b = S.legacyBonus(lg.pending);
-      $('#retMsg').textContent += ` 🎁 다음 선수는 ${b.coins}코인과 치어리더 ${b.cheer}장을 받고 시작해요. 은퇴 보너스로 레벨 XP +${S.ACCOUNT.RETIRE}!${up ? ' ' + up : ''}`;
+      $('#retMsg').textContent += ` 👛 지금 가진 코인과 아이템은 다음 선수에게 그대로 이어지고, 🎁 은퇴 보상으로 ${b.coins}코인과 치어리더 ${b.cheer}장을 더 받아요. 은퇴 보너스로 레벨 XP +${S.ACCOUNT.RETIRE}!${up ? ' ' + up : ''}`;
       show('#retDone', '#retHome');
       $('#retDone').onclick = () => showRetired(myTeam);
       $('#retHome').onclick = startScreen;

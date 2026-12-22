@@ -312,6 +312,22 @@
   }
   // 은퇴한 선수가 있으면 새 선수 보상 (작게: 코인 50 + 치어리더 1장, 은퇴 횟수와 상관없이 같음)
   function legacyBonus(retiredCount) { return retiredCount > 0 ? { coins: ECON.LEGACY_COINS, cheer: ECON.LEGACY_CHEER } : { coins: 0, cheer: 0 }; }
+  // 코인·아이템은 선수가 바뀌어도 이어진다 (12/22 사용자 결정): 은퇴·새로 시작 때 지갑으로 빼 두었다가 새 선수에게 더함
+  function walletOf(state) {
+    const s = migrate(clone(state || {})), w = { coins: s.coins || 0, items: {} };
+    for (const id of Object.keys(ITEMS)) w.items[id] = s.items[id] || 0;
+    return w;
+  }
+  function mergeWallets(...ws) {
+    const out = { coins: 0, items: Object.fromEntries(Object.keys(ITEMS).map(id => [id, 0])) };
+    for (const w of ws) if (w) { out.coins += Math.max(0, w.coins || 0); for (const id of Object.keys(ITEMS)) out.items[id] += Math.max(0, (w.items || {})[id] || 0); }
+    return out;
+  }
+  function addWallet(state, w) {
+    const s = migrate(clone(state)), m = mergeWallets(w);
+    s.coins += m.coins; for (const id of Object.keys(ITEMS)) s.items[id] += m.items[id];
+    return s;
+  }
   function applyLegacy(state, bonus) {
     const s = migrate(clone(state));
     s.coins += bonus.coins; s.items.cheer += bonus.cheer; s.legacy = bonus.coins || bonus.cheer ? bonus : null;
@@ -460,7 +476,7 @@
       `경기 승리 +${ECON.GAME_COINS.W} · 무승부 +${ECON.GAME_COINS.D} · 패배 +${ECON.GAME_COINS.L} 코인.`,
       `치어리더(${ECON.CHEER_PRICE}코인)는 그 경기 동안 모든 확률 UP. 능력치가 만땅이어도 효과가 있어요.`,
       `${gearFor(position).map(id => `${GEAR[id].name}(${GEAR[id].desc(position)})`).join(', ')}: 하나에 ${GEAR[gearFor(position)[0]].price}코인. 아이템은 모두 경기 시작 전에 골라 쓰고, 한 경기만 효과가 있어요.`,
-      `은퇴해서 영구결번을 남기면 다음 선수가 ${ECON.LEGACY_COINS}코인과 치어리더 ${ECON.LEGACY_CHEER}장을 들고 시작해요.`,
+      `코인과 아이템은 은퇴하거나 새로 시작해도 다음 선수에게 그대로 이어져요. 은퇴해서 영구결번을 남기면 ${ECON.LEGACY_COINS}코인과 치어리더 ${ECON.LEGACY_CHEER}장을 더 받아요.`,
     ] };
   }
 
@@ -469,7 +485,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, itemLocked, buyItem, useItems, refundItems, ACCOUNT, newAccount, accountLevel, addAccountXp, MISSIONS, MISSION_FROM, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, addSunsu, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, itemLocked, buyItem, useItems, refundItems, ACCOUNT, newAccount, accountLevel, addAccountXp, MISSIONS, MISSION_FROM, migrate, legacyBonus, applyLegacy, walletOf, mergeWallets, addWallet, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, addSunsu, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;
