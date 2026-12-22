@@ -113,8 +113,10 @@
       <h2>입단 테스트</h2>
       <div class="card"><p style="margin-top:0">${team(myTeam)} 입단 테스트! 훈련 미니게임 ${L.TRYOUT_ORDER.length}종을 모두 해 보고, 나에게 맞는 포지션을 골라요.</p>
         <p class="sub">${L.TRYOUT_ORDER.map(s => STATS[s].training).join(' → ')}</p>
-        <div class="row"><button class="btn orange" id="go">입단 테스트 시작!</button></div></div>`);
+        <div class="row"><button class="btn orange" id="go">입단 테스트 시작!</button>
+          <button class="btn ghost small" id="skipAll">건너뛰고 포지션 바로 고르기</button></div></div>`);
     $('#go').onclick = () => tryoutScreen(name, myTeam, 0, {});
+    $('#skipAll').onclick = () => positionScreen(name, myTeam, null);
   }
 
   // ---------- 미니게임 화면 공통: 캔버스 + 시작 버튼(규칙 안내) ----------
