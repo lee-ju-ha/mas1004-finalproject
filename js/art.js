@@ -9,6 +9,7 @@
   // 치어리더 아이템을 쓴 경기: 관중석에 내 등번호 카드섹션 + 치어리더 2명 (null이면 없음)
   let CHEER = null;
   function setCheer(number) { CHEER = Number.isInteger(number) ? number : null; }
+  let SPARK = false; // 치어리더 발동 순간: 카드섹션이 금색으로 반짝 (12/22)
   const SKIN = '#f2c79b', SKIN_D = '#d9a676', INK = '#1b1f2a';
   const FONT = 'Galmuri11, "Noto Sans KR", sans-serif';
   const q = v => Math.round(v / 2);
@@ -188,8 +189,20 @@
       }
       const flip = !on && Math.abs(c - wave) < 2, x = c * colW, y = top + r * 3;          // 파도: 카드를 뒤집어 어두운 색
       if (!on && ((c * 31 + r * 17) % 23 === 0)) continue;                 // 군데군데 빈자리
-      fillP(ctx, on ? '#ffffff' : flip ? TEAM_D : TEAM, x, y, 2, 2); // 등번호 카드는 모든 구단 흰색 (12/12 사용자 결정)
+      const spark = SPARK && !on && (c + r * 2 + Math.floor(t / 110)) % 4 === 0;
+      fillP(ctx, on ? '#ffffff' : spark ? '#ffd23f' : flip ? TEAM_D : TEAM, x, y, 2, 2); // 등번호 카드는 모든 구단 흰색 (12/12 사용자 결정)
     }
+  }
+  // 치어리더 발동 연출: 작은 캔버스(PW x 40)에 반짝이는 카드섹션을 ms 동안 그린다
+  function cheerFlash(canvas, ms) {
+    if (CHEER === null || !canvas) return;
+    const ctx = canvas.getContext('2d'), end = performance.now() + (ms || 750);
+    const draw = () => {
+      if (!canvas.isConnected) return;
+      SPARK = true; ctx.clearRect(0, 0, canvas.width, canvas.height); stands(ctx, 0, canvas.height * 2); SPARK = false;
+      if (performance.now() < end) requestAnimationFrame(draw);
+    };
+    draw();
   }
   function cheerleaders(ctx, Y, Hh) {
     const t = typeof performance !== 'undefined' ? performance.now() : 0, up = Math.floor(t / 250) % 2;
@@ -424,7 +437,7 @@
   if (root.document && document.fonts && document.fonts.load) document.fonts.load(`700 12px Galmuri11`).catch(() => {});
 
   root.GameArt = {
-    W, H, PW, PH, RED, INK, setTeamColor, setCheer, q, begin, flush, text, label, rect, frame, line, ellipse, ring, poly,
+    W, H, PW, PH, RED, INK, setTeamColor, setCheer, cheerFlash, q, begin, flush, text, label, rect, frame, line, ellipse, ring, poly,
     sprite, stamp, sky, clouds, stands, grass, dirt, shadow, scoreboard, ball, trail, glove, bird, can, poop,
     player, catcher, createFx, seeded, fillP, lineP,
   };

@@ -513,6 +513,10 @@
       setTimeout(() => {
         if (!alive()) return;
         ov.classList.add('luck-on'); big.className = 'big luck-pop'; big.textContent = `${it.icon} ${it.name} 발동!!!`;
+        if (luck.item === 'cheer') { // 치어리더 발동: 관중석 카드섹션이 반짝
+          const c = document.createElement('canvas'); c.className = 'cheer-flash'; c.width = GameArt.PW; c.height = 40;
+          ov.insertBefore(c, big); GameArt.cheerFlash(c, 750); setTimeout(() => c.remove(), 750);
+        }
         setTimeout(() => { if (!alive()) return; ov.classList.remove('luck-on'); big.className = 'big luck-after'; big.textContent = text; sub.style.visibility = ''; head(); close(); }, 750);
       }, 650);
     }

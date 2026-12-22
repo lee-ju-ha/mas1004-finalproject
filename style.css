@@ -210,3 +210,4 @@ label.check { display: flex; gap: 8px; align-items: center; margin-top: 6px; fon
 .overlay .big.luck-after { color: #ffe680; animation: luck-pop 0.3s steps(3); }
 @keyframes luck-flash { 0% { filter: brightness(1.8); } 100% { filter: brightness(1); } }
 @keyframes luck-pop { 0% { transform: scale(0.4); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.overlay .cheer-flash { width: min(92%, 480px); image-rendering: pixelated; border: 3px solid #ffd23f; }
