@@ -273,22 +273,27 @@
 
   // ---------- 코인·미션·치어리더 (2026-12-12: 오래 하는 게임으로) ----------
   // 코인 버는 곳: 경기(승 20·무 10·패 5), 미션 성공(보상은 미션마다). 휴식 코인은 12/12 사용자 요청으로 없앰
-  // 코인 쓰는 곳(12/12 사용자 결정, 모두 한 경기용): 치어리더 100코인 = 모든 능력 +1, 골든 장비 50코인 = 그 능력 +1
+  // 코인 쓰는 곳(12/12 사용자 결정, 모두 한 경기용): 치어리더 100코인 = 모든 확률 UP, 골든 장비 50코인 = 그 능력 확률 UP
   const ECON = { GAME_COINS: { W: 20, D: 10, L: 5 }, CHEER_PRICE: 100, CHEER_BOOST: 1,
     LEGACY_COINS: 50, LEGACY_CHEER: 1, GEAR_BOOST: 1 };
+  // 12/22 사용자 결정: 아이템 효과는 '+1단계' 대신 '확률 UP'. 숨은 레벨 +1(10에서 막힘)에 더해
+  // 경기 확률 보너스(luck)를 준다. 능력치가 만땅이어도 효과가 있고, 100%가 되지는 않는다(숫자는 logic.js LUCK)
   // 장비 이름은 여기서만 정한다 (사용자가 '골든 ○○' / '승리의 ○○' 고민 중, 12/12)
   // stats(position): 경기에서 올려 주는 능력. 야수는 배트·글러브, 투수는 글러브·로진
   const defStat = p => POSITIONS[p].stats.find(s => s !== 'batting' && s !== 'stamina');
   const GEAR = {
-    bat:   { name: '골든 배트', icon: '🏏', price: 50, unlock: 5, for: p => p !== 'pitcher', stats: () => ['batting'], desc: () => '타격 +1단계' },
+    bat:   { name: '골든 배트', icon: '🏏', price: 50, unlock: 5, for: p => p !== 'pitcher', stats: () => ['batting'], luck: () => ['hit'],
+      desc: () => '이번 경기 안타·홈런 확률 UP' },
     glove: { name: '골든 글러브', icon: '🧤', price: 50, unlock: 5, for: () => true,
-      stats: p => [p === 'pitcher' ? 'velo' : defStat(p)],
-      desc: p => p === 'pitcher' ? '공을 감춰 구속 +1단계' : `${DATA.STATS[defStat(p)].name} +1단계` },
-    rosin: { name: '골든 로진', icon: '🧂', price: 50, unlock: 5, for: p => p === 'pitcher', stats: () => ['control'], desc: () => '제구 +1단계' },
+      stats: p => [p === 'pitcher' ? 'velo' : defStat(p)], luck: p => [p === 'pitcher' ? 'k' : 'def'],
+      desc: p => p === 'pitcher' ? '이번 경기 삼진 확률 UP' : '이번 경기 수비 성공 확률 UP' },
+    rosin: { name: '골든 로진', icon: '🧂', price: 50, unlock: 5, for: p => p === 'pitcher', stats: () => ['control'], luck: () => ['k'],
+      desc: () => '이번 경기 삼진 확률 UP' },
   };
   // 상점 물건 (치어리더 + 포지션별 장비). 모두 한 경기에 한 개씩 쓰면 없어진다
   const ITEMS = {
-    cheer: { name: '치어리더', icon: '📣', price: ECON.CHEER_PRICE, unlock: 10, for: () => true, stats: p => POSITIONS[p].stats.slice(), desc: () => `모든 능력 +${ECON.CHEER_BOOST}단계`, boost: ECON.CHEER_BOOST },
+    cheer: { name: '치어리더', icon: '📣', price: ECON.CHEER_PRICE, unlock: 10, for: () => true, stats: p => POSITIONS[p].stats.slice(),
+      luck: p => p === 'pitcher' ? ['k'] : ['hit', 'def'], desc: () => '이번 경기 모든 확률 UP', boost: ECON.CHEER_BOOST },
     ...Object.fromEntries(Object.entries(GEAR).map(([id, g]) => [id, { ...g, boost: ECON.GEAR_BOOST }])),
   };
   const gearFor = position => Object.keys(GEAR).filter(id => GEAR[id].for(position));
@@ -324,12 +329,13 @@
   }
   // 고른 물건을 1개씩 쓰고, 경기 능력을 올린 setup을 돌려준다 (최대 레벨에서 멈춤)
   function useItems(state, ids, level = 1) {
-    const s = migrate(clone(state)), setup = matchSetup(s), used = [];
+    const s = migrate(clone(state)), setup = { ...matchSetup(s), luck: {} }, used = [];
     for (const id of new Set(ids || [])) {
       const it = ITEMS[id];
       if (!it || !it.for(s.position) || s.items[id] < 1 || itemLocked(id, level)) throw new Error('cannot use ' + id);
       s.items[id]--; used.push(id);
       for (const st of it.stats(s.position)) if (st in setup.levels) setup.levels[st] = Math.min(L.RULES.MAX_LEVEL, setup.levels[st] + it.boost);
+      for (const k of it.luck(s.position)) setup.luck[k] = (setup.luck[k] || 0) + 1;
     }
     setup.items = used;
     return { state: s, setup };
@@ -440,7 +446,7 @@
       `레벨 XP: 훈련 한 번 +${ACCOUNT.TRAIN}, 미션 성공 +${ACCOUNT.MISSION}, 은퇴 +${ACCOUNT.RETIRE}. ${ACCOUNT.PER_LEVEL} XP마다 레벨이 올라요. 은퇴하거나 새로 시작해도 레벨은 그대로예요.`,
       `골든 장비는 ${GEAR.bat.unlock}레벨, 치어리더는 ${ITEMS.cheer.unlock}레벨부터 살 수 있어요.`,
       `경기 승리 +${ECON.GAME_COINS.W} · 무승부 +${ECON.GAME_COINS.D} · 패배 +${ECON.GAME_COINS.L} 코인.`,
-      `치어리더(${ECON.CHEER_PRICE}코인)는 그 경기 동안 모든 능력 +${ECON.CHEER_BOOST}단계예요.`,
+      `치어리더(${ECON.CHEER_PRICE}코인)는 그 경기 동안 모든 확률 UP. 능력치가 만땅이어도 효과가 있어요.`,
       `${gearFor(position).map(id => `${GEAR[id].name}(${GEAR[id].desc(position)})`).join(', ')}: 하나에 ${GEAR[gearFor(position)[0]].price}코인. 아이템은 모두 경기 시작 전에 골라 쓰고, 한 경기만 효과가 있어요.`,
       `은퇴해서 영구결번을 남기면 다음 선수가 ${ECON.LEGACY_COINS}코인과 치어리더 ${ECON.LEGACY_CHEER}장을 들고 시작해요.`,
     ] };

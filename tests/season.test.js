@@ -407,3 +407,30 @@ test('닮은꼴 문장: 이름 뒤에 "선수"를 붙이고 조사를 맞춘다'
   assert.strictEqual(S.addSunsu('김도영은 최고', ['김']), '김도영은 최고'); // 한 글자 이름·다른 단어 속은 건드리지 않음
   assert.strictEqual(S.addSunsu('양의지를 닮았다', ['의지']), '양의지를 닮았다');
 });
+
+test('아이템은 확률 UP: 능력치가 만땅이어도 경기 확률 보너스가 붙고 100%는 아니다 (12/22)', () => {
+  let st = S.newCareer('주하', 'kia', 'infielder', null, 7); st.coins = 300;
+  for (const k of Object.keys(st.levels)) st.levels[k] = L.RULES.MAX_LEVEL;
+  st = S.buyItem(S.buyItem(st, 'bat', 10), 'cheer', 10);
+  const u = S.useItems(st, ['bat', 'cheer'], 10).setup;
+  assert.strictEqual(u.levels.batting, L.RULES.MAX_LEVEL);
+  assert.deepStrictEqual(u.luck, { hit: 2, def: 1 });
+  assert.strictEqual(S.ITEMS.glove.desc('pitcher'), '이번 경기 삼진 확률 UP');
+  assert.strictEqual(S.ITEMS.rosin.desc('pitcher'), '이번 경기 삼진 확률 UP');
+  assert.strictEqual(S.ITEMS.bat.desc('infielder'), '이번 경기 안타·홈런 확률 UP');
+  assert.strictEqual(S.ITEMS.cheer.desc('pitcher'), '이번 경기 모든 확률 UP');
+  // 수비: 공을 놓쳐도(0점) 행운이 터지면 실책이 아니다
+  const f = L.startLiveGame(u, () => 0.5);
+  while (L.nextPlay(f).game === 'batting') L.applyPlay(f, { kind: 'miss', pts: 0 }, () => 0.99);
+  assert.match(L.applyPlay(f, { pts: 0 }, () => 0), /글러브 끝/);
+  assert.strictEqual(f.line.errors, 0);
+  // 투수: 아이템 없으면 5점 공은 rng 0에서 안타, 삼진 행운이 있으면 삼진
+  let p = S.newCareer('주하', 'kia', 'pitcher', null, 7); p.coins = 300;
+  p = S.buyItem(S.buyItem(p, 'glove', 10), 'rosin', 10);
+  const ps = S.useItems(p, ['glove', 'rosin'], 10).setup;
+  assert.deepStrictEqual(ps.luck, { k: 2 });
+  const lucky = L.startLiveGame(ps, () => 0.5), plain = L.startLiveGame(S.matchSetup(p), () => 0.5);
+  assert.strictEqual(L.applyPlay(lucky, { pts: 5 }, () => 0), '삼진!');
+  assert.notStrictEqual(L.applyPlay(plain, { pts: 5 }, () => 0), '삼진!');
+  assert.ok(L.LUCK.K * 3 < 1 && L.LUCK.DEF_SAVE * 2 < 1 && L.LUCK.MISS_TO_HIT * 2 < 1); // 어떤 조합도 100%가 아님
+});

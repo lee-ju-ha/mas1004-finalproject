@@ -216,11 +216,22 @@
   // 타석·투구·수비 하나하나를 미니게임 1회로 직접 한다. 결과는 위 시뮬레이션과 같은 모양({kind, line, events, rating}).
   // 투수: 타자마다 제구 1구 (구속 레벨은 삼진 확률, 체력 레벨은 던질 수 있는 이닝 수)
   // 야수: 타석마다 타격 1번 (파울은 2번까지 다시), 수비 기회마다 수비 미니게임 1번
+  // 아이템 행운 보너스(12/22, 아이템 하나당). hit: 골든 배트·치어리더(야수), def: 골든 글러브(야수)·치어리더(야수),
+  // k: 골든 글러브(투수)·골든 로진·치어리더(투수). 능력치 만땅이어도 적용되고 어느 것도 100%가 되지 않는다
+  const LUCK = {
+    HIT_SAVE: 0.1,    // 잘 맞은 공이 야수 정면으로 가는 확률 30%에서 아이템 하나당 -10%p (최소 10%)
+    HIT_TO_HR: 0.1,   // 안타가 홈런으로 바뀌는 확률, 하나당 +10%p
+    MISS_TO_HIT: 0.08, // 헛스윙·루킹이 빗맞은 안타가 되는 확률, 하나당 +8%p
+    DEF_SAVE: 0.2,    // 공을 놓쳐도 글러브 끝에 걸리는 확률, 하나당 +20%p
+    DEF_ERR_CUT: 0.5, // 한 박자 늦은 실책 확률을 하나당 절반으로
+    DEF_NICE: 0.1,    // 호수비 확률 하나당 +10%p
+    K: 0.08,          // 스트라이크를 던지면(볼이 아니면) 먼저 삼진을 잡는 확률, 하나당 +8%p
+  };
   function startLiveGame(state, rng = Math.random) {
-    const lv = state.levels;
+    const lv = state.levels, luck = { ...(state.luck || {}) };
     if (state.position === 'pitcher') {
       return {
-        kind: 'pitcher', levels: { ...lv }, done: false, inning: 1, outs: 0, bases: [0, 0, 0], innRuns: 0, batter: 1,
+        kind: 'pitcher', levels: { ...lv }, luck, done: false, inning: 1, outs: 0, bases: [0, 0, 0], innRuns: 0, batter: 1,
         maxInnings: clamp(Math.round(3 + lv.stamina * 0.55 + (rng() * 2 - 1)), 2, 9),
         line: { innings: 0, hits: 0, runs: 0, ks: 0, bbs: 0, hrs: 0 }, events: [], log: [],
       };
@@ -231,7 +242,7 @@
     for (let i = 0; i < 3; i++) timeline.push({ inning: 2 + i * 3, kind: 'DEF', idx: i });
     timeline.sort((a, b) => a.inning - b.inning || (a.kind === 'PA' ? -1 : 1));
     return {
-      kind: 'fielder', position: state.position, defStat, levels: { ...lv }, done: false, timeline, step: 0, fouls: 0,
+      kind: 'fielder', position: state.position, defStat, levels: { ...lv }, luck, done: false, timeline, step: 0, fouls: 0,
       line: { pa: 0, ab: 0, hits: 0, hr: 0, doubles: 0, rbi: 0, bb: 0, k: 0, nicePlays: 0, errors: 0 }, events: [], log: [],
     };
   }
@@ -264,12 +275,14 @@
     const spec = nextPlay(live);
     if (!spec) throw new Error('game over');
     const say = text => { live.log.push(text); return text; };
+    const luck = live.luck || {}, nHit = luck.hit || 0, nDef = luck.def || 0, nK = luck.k || 0;
     if (live.kind === 'pitcher') {
       const { velo, control } = live.levels, l = live.line, pts = result ? result.pts : 0;
       const tiredHit = spec.tired ? 0.08 : 0;
       let ev;
+      if (nK && pts > 0 && rng() < LUCK.K * nK) ev = 'K'; // 아이템: 스트라이크면 먼저 삼진 기회
       // 프로 타자 상대: 완벽한 공도 맞을 수 있다
-      if (pts >= 10) ev = rng() < 0.12 + tiredHit ? 'HIT' : rng() < 0.3 + velo * 0.04 ? 'K' : 'OUT';
+      else if (pts >= 10) ev = rng() < 0.12 + tiredHit ? 'HIT' : rng() < 0.3 + velo * 0.04 ? 'K' : 'OUT';
       // 경험치가 높을수록 목표 칸을 놓쳐도 범타가 잘 나온다 (구속: 덜 맞음, 제구: 볼이어도 타자가 건드림)
       else if (pts >= 5) ev = rng() < Math.max(0.12, 0.45 - velo * 0.03) + tiredHit ? 'HIT' : rng() < 0.1 + velo * 0.02 ? 'K' : 'OUT';
       else if (pts > 0) ev = rng() < Math.max(0.18, 0.65 - velo * 0.045) + tiredHit ? 'HIT' : 'OUT';
@@ -304,18 +317,21 @@
         if (kind === 'foul' && live.fouls < 2) { live.fouls++; return say('파울! 한 번 더'); }
         l.pa++; l.ab++;
         if (kind === 'hr') { l.hits++; l.hr++; const rbi = 1 + (rng() < 0.4 ? 1 : 0); l.rbi += rbi; live.events.push({ inning: inn, type: 'HR', rbi }); text = `홈런!! ${rbi}타점`; }
-        else if (kind === 'hit' && rng() < 0.3) { live.events.push({ inning: inn, type: 'OUT' }); text = '잘 맞았지만 야수 정면... 아웃'; }
+        else if (kind === 'hit' && nHit && rng() < LUCK.HIT_TO_HR * nHit) { l.hits++; l.hr++; const rbi = 1 + (rng() < 0.4 ? 1 : 0); l.rbi += rbi; live.events.push({ inning: inn, type: 'HR', rbi }); text = `담장을 넘어갔다! 홈런!! ${rbi}타점`; }
+        else if (kind === 'hit' && rng() < Math.max(0.1, 0.3 - LUCK.HIT_SAVE * nHit)) { live.events.push({ inning: inn, type: 'OUT' }); text = '잘 맞았지만 야수 정면... 아웃'; }
         else if (kind === 'hit' && rng() < 0.25) { l.hits++; l.doubles++; const rbi = rng() < 0.4 ? 1 : 0; l.rbi += rbi; live.events.push({ inning: inn, type: 'DOUBLE', rbi }); text = rbi ? '2루타! 1타점' : '2루타!'; }
         else if (kind === 'hit') { l.hits++; const rbi = rng() < 0.25 ? 1 : 0; l.rbi += rbi; live.events.push({ inning: inn, type: 'HIT', rbi }); text = rbi ? '적시타! 1타점' : '안타!'; }
         else if (kind === 'foul') { live.events.push({ inning: inn, type: 'OUT' }); text = '파울 끝에 뜬공 아웃'; }
+        else if (nHit && rng() < LUCK.MISS_TO_HIT * nHit) { l.hits++; live.events.push({ inning: inn, type: 'HIT', rbi: 0 }); text = '빗맞았지만 코스가 좋았다! 안타'; }
         else { l.k++; live.events.push({ inning: inn, type: 'K' }); text = kind === 'looking' ? '루킹 삼진' : '헛스윙 삼진'; }
       }
       live.fouls = 0;
     } else {
       const pts = result ? result.pts : 0, def = live.levels[live.defStat];
-      if (pts <= 0) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '실책... 공을 놓쳤다'; }
-      else if (pts < 10 && rng() < 0.35 - def * 0.02) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '한 박자 늦었다... 실책'; }
-      else if (pts >= 10 && rng() < 0.4 + def * 0.05) { l.nicePlays++; live.events.push({ inning: inn, type: 'NICE_PLAY', stat: live.defStat }); text = '호수비!!'; }
+      if (pts <= 0 && nDef && rng() < LUCK.DEF_SAVE * nDef) { live.events.push({ inning: inn, type: 'ROUTINE', stat: live.defStat }); text = '놓칠 뻔했지만 글러브 끝에 걸렸다! 아웃'; }
+      else if (pts <= 0) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '실책... 공을 놓쳤다'; }
+      else if (pts < 10 && rng() < (0.35 - def * 0.02) * Math.pow(LUCK.DEF_ERR_CUT, nDef)) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '한 박자 늦었다... 실책'; }
+      else if (pts >= 10 && rng() < 0.4 + def * 0.05 + LUCK.DEF_NICE * nDef) { l.nicePlays++; live.events.push({ inning: inn, type: 'NICE_PLAY', stat: live.defStat }); text = '호수비!!'; }
       else { live.events.push({ inning: inn, type: 'ROUTINE', stat: live.defStat }); text = '깔끔하게 처리'; }
     }
     live.step++;
@@ -481,7 +497,7 @@
     startLiveGame, nextPlay, applyPlay, autoResult, finishLiveGame, liveSummary,
     RULES, TOTAL_DAYS, levelFromXp, DAY_NAMES, clamp, newPlayer, weekOf, dayOfWeek, isRestDay, isCampOver,
     baseXp, fatigueMult, applyTraining, restAndLevelUp, simulateOpeningGame, fallbackCommentary,
-    lineSummary, trainingVector, matchPlayer, fallbackMatchReason, fallbackCoach,
+    LUCK, lineSummary, trainingVector, matchPlayer, fallbackMatchReason, fallbackCoach,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logic;
   else root.GameLogic = Logic;
