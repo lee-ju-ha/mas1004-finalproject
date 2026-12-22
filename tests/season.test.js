@@ -437,3 +437,15 @@ test('아이템은 확률 UP: 능력치가 만땅이어도 경기 확률 보너�
   assert.notStrictEqual(L.applyPlay(plain, { pts: 5 }, () => 0), '삼진!');
   assert.ok(L.LUCK.K * 3 < 1 && L.LUCK.DEF_SAVE * 2 < 1 && L.LUCK.MISS_TO_HIT * 2 < 1); // 어떤 조합도 100%가 아님
 });
+
+test('AI 답이 문장 중간에서 끊기면 완성된 문장까지만 쓴다 (12/22)', () => {
+  const { finishSentences } = require('../js/prompts.js');
+  const cut = '주하야, 지난 경기에서 5타수 5안타 홈런 5방에 7타점까지 몰아치며 정말 완벽하게 해냈어. 타격, 땅볼 처리, 체력 모두 50점';
+  assert.deepStrictEqual(finishSentences(cut), { text: '주하야, 지난 경기에서 5타수 5안타 홈런 5방에 7타점까지 몰아치며 정말 완벽하게 해냈어.', cut: true });
+  assert.deepStrictEqual(finishSentences('잘했어. 다음도 믿는다!'), { text: '잘했어. 다음도 믿는다!', cut: false });
+  assert.strictEqual(finishSentences('정말 해낼 수 있겠냐').cut, false); // 마침표 없이 끝난 완성 문장
+  assert.deepStrictEqual(finishSentences('타격 50점'), { text: null, cut: true }); // 완성 문장이 없으면 기본 문장으로
+  assert.deepStrictEqual(finishSentences(''), { text: null, cut: false });
+  const P = require('../js/prompts.js');
+  assert.ok(P.buildPrompt('mission', { state: S.newCareer('주하', 'kia', 'infielder', null, 7), mission: S.makeMission('win', null, 30), ctx: {} }).maxTokens >= 1200);
+});

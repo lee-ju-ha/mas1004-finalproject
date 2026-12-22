@@ -280,6 +280,7 @@
   function missionBubble() {
     const m = state.mission;
     if (!m || m.accepted || document.querySelector('.bubble-back')) return;
+    if (m.text && GamePrompts.finishSentences(m.text).cut) { m.text = null; save(); } // 예전에 끊긴 채 저장된 문장은 새로 받는다
     const back = document.createElement('div');
     back.className = 'modal-back bubble-back';
     back.innerHTML = `<div class="bubble${m.from === 'rival' ? ' rival' : ''}" role="dialog" aria-modal="true" aria-label="오늘의 미션">
@@ -593,7 +594,7 @@
         <p class="sub" style="margin:0">득점 ${report.runsFor} · 실점 ${report.runsAgainst} · 시즌 전체 ${S.recordText(report.total)}</p>
         ${report.rate ? `<p style="margin:8px 0 0">내 ${report.rate.label} <b>${report.rate.period}</b> <small class="sub">(시즌 ${report.rate.season})</small></p>` : ''}
       </div>
-      <div class="card"><b>코치 한마디</b><p id="coach">${report.coach ? esc(report.coach) : '코치가 경기 기록을 살펴보는 중...'}</p></div>
+      <div class="card"><b>코치 한마디</b><p id="coach">${report.coach ? esc(GamePrompts.finishSentences(report.coach).text || report.coach) : '코치가 경기 기록을 살펴보는 중...'}</p></div>
       <div class="card"><b>이 기간 훈련 ${report.trainings}회</b>
         ${stats.map(s => `<div class="stat"><div class="stat-head"><span>${STATS[s].icon} ${STATS[s].training} ${report.counts[s]}회</span><span>능력치 ${report.xp[s]} <small class="sub">(+${report.gains[s]})</small></span></div></div>`).join('')}</div>
       <div class="card" style="text-align:center"><b>지금 나와 닮은 KBO 선수</b>
@@ -601,7 +602,7 @@
         <div class="match-name">${esc(m.name || '')}</div>
         <p class="sub" style="margin:0">성향 일치도 ${m.similarity ?? '-'}%</p>
         ${m.record ? `<p style="margin:8px 0 0">${esc(m.record)}</p>` : ''}
-        <p id="reason" style="text-align:left">${report.reason ? esc(S.addSunsu(report.reason, [state.name, m.name])) : '스카우트가 분석하는 중...'}</p></div>
+        <p id="reason" style="text-align:left">${report.reason ? esc(S.addSunsu(GamePrompts.finishSentences(report.reason).text || report.reason, [state.name, m.name])) : '스카우트가 분석하는 중...'}</p></div>
       <button class="btn orange" id="next">메인으로</button>`);
     $('#next').onclick = hubScreen;
   }

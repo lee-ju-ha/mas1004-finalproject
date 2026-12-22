@@ -50,7 +50,7 @@ function buildPrompt(kind, payload) {
   if (kind === 'today') {
     const m = payload.look, p = m.player, x = payload.match;
     return {
-      maxTokens: 500,
+      maxTokens: 1000,
       system: `${SYSTEM_BASE} 너는 친근한 야구 해설위원이다.`,
       user: `선수 이름: ${name} / 포지션: ${POSITIONS[state.position].name}\n오늘 시즌 ${x.no}번째 경기 ${clean(x.myTeam)} 대 ${clean(x.opp)}, 최종 스코어 ${x.us}:${x.them} (${x.resultLabel}).\n오늘 이 선수의 기록: ${L.lineSummary(payload.game)}\n${m.hook ? `가장 눈에 띈 점: ${clean(m.hook, 40)}` : '오늘은 눈에 띄는 기록이 없었다.'}\n\n오늘 경기만 보고 고른 닮은 실제 KBO 선수: ${clean(p.name)}(${clean(p.type)}). 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n오늘 기록을 근거로 왜 이 선수를 닮았는지 정확히 3문장, 전체 180자 이내로 써라. 1문장은 오늘 기록, 2문장은 그 선수의 특징이나 2026 기록과 닮은 점, 3문장은 다음 경기 응원으로 끝내라. 위 정보 외에 실제 선수나 경기에 대한 새로운 사실은 쓰지 마라. 사람 이름 뒤에는 항상 '선수'를 붙여 '${name} 선수', '${clean(p.name)} 선수'처럼 쓰고, 조사도 '선수'에 맞춰라(예: 선수는, 선수를).`,
     };
@@ -61,7 +61,7 @@ function buildPrompt(kind, payload) {
     const vec = payload.match.vector.map(v => Math.round(v * 100));
     const stats = POSITIONS[state.position].stats;
     return {
-      maxTokens: 600,
+      maxTokens: 1200,
       system: `${SYSTEM_BASE} 너는 친근한 야구 스카우트다.`,
       user: `${playerLine(state)}\n훈련 비율: ${STATS[stats[0]].name} ${vec[0]}%, ${STATS[stats[1]].name} ${vec[1]}%, 체력 ${vec[2]}%\n${state.mode === 'season' ? `시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)` : `개막전 성적: ${payload.state.openingGame ? L.lineSummary(payload.state.openingGame) : '없음'}`}\n\n이 선수와 가장 닮은 실제 KBO 선수로 ${clean(p.name)}(${clean(p.type)})가 뽑혔다. 그 선수의 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n왜 닮았는지 3문장, 전체 200자 이내로 설명해라. 플레이어의 훈련 비율을 근거로 들고, 위에 적힌 정보 외에 실제 선수에 대한 새로운 사실은 쓰지 마라. 마지막 문장은 격려로 끝내라. 사람 이름 뒤에는 항상 '선수'를 붙여 '${clean(state.name, 10)} 선수', '${clean(p.name)} 선수'처럼 쓰고, 조사도 '선수'에 맞춰라(예: 선수는, 선수를).`,
     };
@@ -77,7 +77,7 @@ function buildPrompt(kind, payload) {
       return `${STATS[s].training}: ${hs.length}회, 평균 점수 ${avg}/50, 경험치 ${(r.xp || {})[s] ?? '-'}/${L.RULES.MAX_XP}${r.gains[s] ? ` (이번 주 +${r.gains[s]})` : ''}`;
     }).join('\n');
     return {
-      maxTokens: 500,
+      maxTokens: 1000,
       system: `${SYSTEM_BASE} 너는 스프링캠프의 노련한 코치다. 반말로 짧고 따뜻하게 말한다.`,
       user: `${playerLine(state)}\n\n${r.week}주차 훈련 결과 (총 ${L.RULES.WEEKS}주 중):\n${detail}\n주간 평균 점수 ${r.avgScore}/50, 휴식 전 피로도 ${state.fatigue}%\n\n이번 주를 돌아보는 코치 한마디를 2~3문장으로 해라. 잘한 점 하나, 다음 주에 신경 쓸 점 하나를 구체적으로 말해라.${r.week >= L.RULES.WEEKS ? ' 이번이 마지막 주이니 개막전을 앞둔 응원으로 끝내라.' : ''}`,
     };
@@ -86,7 +86,7 @@ function buildPrompt(kind, payload) {
     const r = payload.report, stats = POSITIONS[state.position].stats;
     const detail = stats.map(s => `${STATS[s].training}: ${r.counts[s] || 0}회 (경험치 +${r.gains[s] || 0}, 현재 ${r.xp[s]}/${L.RULES.MAX_XP})`).join('\n');
     return {
-      maxTokens: 500,
+      maxTokens: 1000,
       system: `${SYSTEM_BASE} 너는 프로야구 팀의 노련한 코치다. 반말로 짧고 따뜻하게 말한다.`,
       user: `${playerLine(state)}\n\n시즌 리포트 ${r.no}: ${r.fromGame}~${r.toGame}번째 경기 ${r.rec.W}승 ${r.rec.D}무 ${r.rec.L}패 (득점 ${r.runsFor}, 실점 ${r.runsAgainst}). 시즌 전체 ${r.total.W}승 ${r.total.D}무 ${r.total.L}패.\n이 선수의 ${r.rate.label}: 이번 ${r.toGame - r.fromGame + 1}경기 ${r.rate.period}, 시즌 전체 ${r.rate.season}\n이 선수의 경기별 성적:\n${r.lines.map((x, i) => `${r.fromGame + i}번째: ${clean(x, 80)}`).join('\n')}\n같은 기간 훈련 ${r.trainings}회, 평균 점수 ${r.avgScore}/50:\n${detail}\n\n이 ${r.toGame - r.fromGame + 1}경기를 돌아보는 코치 한마디를 3문장 이내로 해라. ${r.rate.label}을 한 번 언급하고, 잘한 점 하나, 다음 경기들에 신경 쓸 점 하나(어떤 훈련)를 구체적으로 말해라.`,
     };
@@ -98,7 +98,7 @@ function buildPrompt(kind, payload) {
       ? `너는 다음 상대 팀 ${clean(x.opp)}의 거만한 라이벌 선수다. 반말로 비꼬고 도발한다. 상대를 깎아내리듯 말하고 자기 팀 자랑을 하며, "~냐?", "~거든", "~겠지" 같은 말끝을 쓴다. "못 할걸"이라는 말은 쓰지 않는다. 응원이나 칭찬은 절대 하지 않는다(칭찬해도 비꼬듯). 욕설·외모·실제 인물 비하는 하지 않는다.`
       : '너는 이 선수가 속한 프로야구 팀의 따뜻한 코치다. 반말로 다정하게 격려하고 믿어 준다. "~하자", "~해 보자", "믿는다", "잘했어" 같은 말을 쓰고, 부족한 점도 감싸 주듯 말한다. 비꼬거나 도발하지 않는다.';
     return {
-      maxTokens: 600,
+      maxTokens: 1200,
       system: `${SYSTEM_BASE} ${who}`,
       user: `${playerLine(state)}\n시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)${x.last ? `\n지난 경기: ${clean(x.last, 120)}` : '\n아직 경기를 하지 않았다.'}${x.opp ? `\n다음 상대: ${clean(x.opp)}` : ''}\n\n이 선수에게 줄 미션: ${clean(m.goal, 40)} (성공하면 ${m.reward}코인)\n\n이 미션을 내주는 말풍선 문장을 정확히 4문장, 전체 200자 이내로 써라.\n1문장: 지난 경기 결과(없으면 시즌 시작)를 구체적으로 짚는다.\n2문장: 능력치(50점 만점) 중 높은 것이나 낮은 것을 숫자와 함께 짚는다.\n3문장: 미션 목표를 그대로 말한다.\n4문장: ${rival ? `"너가 못한다에 ${m.reward}코인 건다."처럼 보상 코인을 내기에 건 듯 도발한다` : '믿는다는 응원과 함께 보상 코인을 말한다'}.\n네 말투(${rival ? '거만한 라이벌의 도발' : '따뜻한 코치의 격려'})가 4문장 모두에서 분명히 드러나야 한다.\n목표 숫자나 보상을 바꾸지 마라.`,
     };
@@ -106,6 +106,17 @@ function buildPrompt(kind, payload) {
   throw new Error('unknown kind');
 }
 
-if (isNode) module.exports = { buildPrompt };
-else root.GamePrompts = { buildPrompt };
+// AI 답이 한도에 걸려 문장 중간에서 끊기면(12/22 "체력 모두 50점"에서 끊김) 마지막 완성 문장까지만 남긴다.
+// 돌려주는 값: { text, cut } — text는 완성된 문장들(없으면 null), cut은 잘라낸 게 있었는지
+const SENTENCE_END = /[.!?…~)」』\]]["'”’]?$|[다요까자지네죠라걸냐야어아]$/;
+function finishSentences(raw) {
+  const t = String(raw == null ? '' : raw).trim();
+  if (!t) return { text: null, cut: false };
+  if (SENTENCE_END.test(t)) return { text: t, cut: false };
+  const m = t.match(/^[\s\S]*[.!?…~]["'”’]?(?=\s|$)/);
+  return { text: m ? m[0].trim() : null, cut: true };
+}
+
+if (isNode) module.exports = { buildPrompt, finishSentences };
+else root.GamePrompts = { buildPrompt, finishSentences };
 })(this);

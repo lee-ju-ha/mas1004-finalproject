@@ -22,7 +22,9 @@
       });
       if (!res.ok) return retry > 0 ? call(kind, payload, retry - 1) : null; // 가끔 빈 응답이 와서 한 번만 다시 시도
       const data = await res.json();
-      return data.text || null;
+      const done = GamePrompts.finishSentences(data.text);
+      if (done.cut && retry > 0) return call(kind, payload, retry - 1); // 문장 중간에서 끊긴 답은 한 번 다시 받는다
+      return done.text; // 그래도 끊기면 완성된 문장까지만 (하나도 없으면 null → 기본 문장)
     } catch (e) { return null; }
   }
 
