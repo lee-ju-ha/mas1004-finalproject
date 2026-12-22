@@ -352,11 +352,41 @@
       : '<p class="sub" style="margin:4px 0">아직 없어요.</p>'}`).join('');
   }
 
+  // ---------- 은퇴식 폭죽 (12/22): 도트 폭죽이 화면 뒤와 맨 위 카드 안에서 터진다. 글자·버튼은 그 위에 그려져 가려지지 않음 ----------
+  function fireworks(canvas, colors, sides) { // sides: 글자가 있는 가운데를 피해 양옆에서만 터뜨림
+    const PX = 4, ctx = canvas.getContext('2d'), parts = [];
+    let w = 0, h = 0, next = 0;
+    const fit = () => { w = Math.max(1, Math.round(canvas.clientWidth / PX)); h = Math.max(1, Math.round(canvas.clientHeight / PX)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } };
+    const burst = () => {
+      const x = sides ? w * (Math.random() < 0.5 ? 0.05 + Math.random() * 0.2 : 0.75 + Math.random() * 0.2) : 6 + Math.random() * (w - 12), y = 4 + Math.random() * Math.max(4, h * 0.5), c = colors[Math.floor(Math.random() * colors.length)];
+      const n = 30 + Math.floor(Math.random() * 16), sp = (0.6 + Math.random() * 0.6) * (sides ? 0.6 : 1), c2 = colors[Math.floor(Math.random() * colors.length)];
+      for (let ring = 0; ring < 2; ring++) for (let i = 0; i < n; i++) { // 바깥 고리 + 안쪽 고리 두 겹
+        const a = (i / n) * Math.PI * 2 + ring * 0.1, v = sp * (ring ? 0.55 : 1);
+        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 55 + Math.random() * 25, c: ring ? c2 : Math.random() < 0.2 ? '#ffd23f' : c, s: ring ? 1 : 2 });
+      }
+    };
+    const tick = t => {
+      if (!canvas.isConnected) return;
+      fit();
+      if (t > next) { burst(); if (Math.random() < 0.6) burst(); next = t + 250 + Math.random() * 350; }
+      ctx.clearRect(0, 0, w, h);
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.012; p.life--;
+        if (p.life <= 0) { parts.splice(i, 1); continue; }
+        if (p.life < 15 && p.life % 4 < 2) continue; // 꺼지기 전에 깜빡
+        ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.life > 25 ? p.s : 1, p.life > 25 ? p.s : 1);
+      }
+      requestAnimationFrame(tick);
+    };
+    burst(); burst(); burst(); requestAnimationFrame(tick);
+  }
+
   // ---------- 은퇴식: 통산 성적 + 영구결번 등록 ----------
   async function retireScreen() {
     const e = S.careerEntry(state);
     render(`
-      <div class="card" style="text-align:center">
+      <canvas class="fireworks page" aria-hidden="true"></canvas>
+      <div class="card retire-hero" style="text-align:center"><canvas class="fireworks" aria-hidden="true"></canvas>
         <p class="sub" style="margin:0">${team(state.team)} 은퇴식</p>
         <div class="retnum big-num">${e.number}</div>
         <div class="match-name">${esc(e.name)}</div>
@@ -375,12 +405,14 @@
     const r = await retiredApi(e);
     if (!$('#retMsg')) return;
     if (r.ok) {
+      const fwc = ['#ffd23f', '#ff4d5e', '#6fd3ff', '#9be37a', S.TEAM_COLORS[state.team][0]];
+      document.querySelectorAll('canvas.fireworks').forEach(c => fireworks(c, fwc, !c.classList.contains('page')));
       $('#retMsg').textContent = `${team(state.team)} ${e.number}번은 이제 영구결번이에요. 수고 많았어요, ${e.name} 선수!`;
       const myTeam = state.team; clearSave(); state = null;
       const lg = loadLegacy(); lg.retired++; lg.pending++; saveLegacy(lg);
       const up = gainXp(S.ACCOUNT.RETIRE);
       const b = S.legacyBonus(lg.pending);
-      $('#retMsg').textContent += ` 🎁 다음 선수는 ${b.coins}코인과 치어리더 ${b.cheer}장을 받고 시작해요. 은퇴 보너스로 레벨 경험 +${S.ACCOUNT.RETIRE}!${up ? ' ' + up : ''}`;
+      $('#retMsg').textContent += ` 🎁 다음 선수는 ${b.coins}코인과 치어리더 ${b.cheer}장을 받고 시작해요. 은퇴 보너스로 레벨 XP +${S.ACCOUNT.RETIRE}!${up ? ' ' + up : ''}`;
       show('#retDone', '#retHome');
       $('#retDone').onclick = () => showRetired(myTeam);
       $('#retHome').onclick = startScreen;
