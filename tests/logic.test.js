@@ -262,18 +262,21 @@ test('직접 하는 개막전: 레벨이 높을수록 자동 진행 성적이 �
   assert.ok(avg(9, 'outfielder') > avg(2, 'outfielder'));
 });
 
-test('개막전은 프로 상대라 완벽한 플레이도 항상 성공하지는 않는다', () => {
-  let hitOnPerfect = 0, caughtHits = 0;
+test('경기: 잘 친 공도 잡힐 수 있지만, 목표 칸에 정확히 꽂힌 공은 안타를 맞지 않는다 (12/22)', () => {
+  let hitOnPerfect = 0, kOnPerfect = 0, caughtHits = 0;
   for (let s = 1; s <= 300; s++) {
     const p = L.startLiveGame({ position: 'pitcher', levels: { velo: 5, control: 5, stamina: 5 } }, seeded(s));
+    if (s % 2) { p.maxInnings = 2; } // 지친 후반도 같음
     L.applyPlay(p, { pts: 10 }, seeded(s * 7));
     if (p.line.hits) hitOnPerfect++;
+    if (p.line.ks) kOnPerfect++;
     const f = L.startLiveGame({ position: 'outfielder', levels: { batting: 5, flyball: 5, stamina: 5 } }, seeded(s));
     f.timeline.forEach(t => { t.walk = false; });
     L.applyPlay(f, { kind: 'hit', pts: 5 }, seeded(s * 11));
     if (f.line.hits === 0) caughtHits++;
   }
-  assert.ok(hitOnPerfect > 10 && hitOnPerfect < 100, 'perfect pitch hits ' + hitOnPerfect);
+  assert.strictEqual(hitOnPerfect, 0);
+  assert.ok(kOnPerfect > 100 && kOnPerfect < 200, 'perfect pitch Ks ' + kOnPerfect); // 삼진 아니면 범타
   assert.ok(caughtHits > 40 && caughtHits < 150, 'caught hits ' + caughtHits);
 });
 

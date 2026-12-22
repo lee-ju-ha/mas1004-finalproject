@@ -294,8 +294,8 @@
       const { velo, control } = live.levels, l = live.line, pts = result ? result.pts : 0;
       const tiredHit = spec.tired ? 0.08 : 0;
       let ev;
-      // 프로 타자 상대: 완벽한 공도 맞을 수 있다
-      if (pts >= 10) ev = rng() < 0.12 + tiredHit ? 'HIT' : rng() < 0.3 + velo * 0.04 ? 'K' : 'OUT';
+      // 목표 칸에 정확히 꽂힌 공은 안타·홈런 없이 삼진 아니면 범타 (12/22 사용자 결정, 지쳐도 같음). 능력치(구속)는 삼진 비율로
+      if (pts >= 10) ev = rng() < 0.3 + velo * 0.04 ? 'K' : 'OUT';
       // 경험치가 높을수록 목표 칸을 놓쳐도 범타가 잘 나온다 (구속: 덜 맞음, 제구: 볼이어도 타자가 건드림)
       else if (pts >= 5) ev = rng() < Math.max(0.12, 0.45 - velo * 0.03) + tiredHit ? 'HIT' : rng() < 0.1 + velo * 0.02 ? 'K' : 'OUT';
       else if (pts > 0) ev = rng() < Math.max(0.18, 0.65 - velo * 0.045) + tiredHit ? 'HIT' : 'OUT';
