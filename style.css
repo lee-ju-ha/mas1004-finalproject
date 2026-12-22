@@ -211,3 +211,4 @@ label.check { display: flex; gap: 8px; align-items: center; margin-top: 6px; fon
 @keyframes luck-flash { 0% { filter: brightness(1.8); } 100% { filter: brightness(1); } }
 @keyframes luck-pop { 0% { transform: scale(0.4); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
 .overlay .cheer-flash { width: min(92%, 480px); image-rendering: pixelated; border: 3px solid #ffd23f; }
+.overlay .big { white-space: pre-line; word-break: keep-all; } /* 결과 문장의 줄바꿈(\n)을 살리고 단어 중간에서 끊지 않음 */

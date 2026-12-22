@@ -344,7 +344,7 @@
       live.fouls = 0;
     } else {
       const pts = result ? result.pts : 0, def = live.levels[live.defStat];
-      if (pts <= 0 && nDef && (force('def') || rng() < LUCK.DEF_SAVE * nDef)) { live.events.push({ inning: inn, type: 'ROUTINE', stat: live.defStat }); text = '놓칠 뻔했지만 글러브 끝에 걸렸다! 아웃'; luckHit('def', '실책... 공을 놓쳤다'); }
+      if (pts <= 0 && nDef && (force('def') || rng() < LUCK.DEF_SAVE * nDef)) { live.events.push({ inning: inn, type: 'ROUTINE', stat: live.defStat }); text = '놓칠 뻔했지만 글러브 끝에 걸렸다!\n아웃'; luckHit('def', '실책... 공을 놓쳤다'); }
       else if (pts <= 0) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '실책... 공을 놓쳤다'; }
       else if (pts < 10 && (rErr = rng()) < (force('def') ? 0 : (0.35 - def * 0.02) * Math.pow(LUCK.DEF_ERR_CUT, nDef))) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '한 박자 늦었다... 실책'; }
       else if (pts >= 10 && (rNice = rng()) < (nDef && force('def') ? 2 : 0.4 + def * 0.05 + LUCK.DEF_NICE * nDef)) { l.nicePlays++; live.events.push({ inning: inn, type: 'NICE_PLAY', stat: live.defStat }); text = '호수비!!'; if (rNice >= 0.4 + def * 0.05) luckHit('def', '평범한 수비...'); }
