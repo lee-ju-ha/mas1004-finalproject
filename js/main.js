@@ -586,7 +586,7 @@
     const stats = POSITIONS[state.position].stats, r = report.rec;
     const m = report.match || {};
     render(`
-      <h2>📋 시즌 리포트 ${report.no}</h2>
+      <h2>📋 ${report.no}번째 시즌 리포트</h2>
       <div class="card" style="text-align:center">
         <p class="sub" style="margin:0">${report.fromGame}~${report.toGame}번째 경기</p>
         <div class="big" style="font-size:32px">${r.W}승 ${r.D}무 ${r.L}패</div>
