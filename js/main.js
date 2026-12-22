@@ -54,7 +54,7 @@
         <input type="text" id="name" maxlength="10" placeholder="예: 이주하">
         <p class="sub" id="nameMsg" style="margin:4px 0 0;color:var(--accent-2)"></p>
         <h2 style="margin-top:16px">새 시즌 시작</h2>
-        <p class="sub" style="margin-bottom:10px">구단을 고르고 입단 테스트을 본 뒤 포지션을 골라요.</p>
+        <p class="sub" style="margin-bottom:10px">구단을 고르고 입단 테스트를 본 뒤 포지션을 골라요.</p>
         <button class="btn orange" id="go">구단 고르기</button>
         ${(b => b.coins ? `<p class="sub" style="margin:8px 0 0">🎁 은퇴 보상: 새 선수는 ${b.coins}코인과 치어리더 ${b.cheer}장을 들고 시작해요.</p>` : '')(S.legacyBonus(loadLegacy().pending))}
         ${saved ? '<p class="sub" style="margin:8px 0 0">새로 시작하면 이어하던 선수는 지워져요.</p>' : ''}
