@@ -232,6 +232,24 @@
       : `오늘은 쉽지 않은 경기였어요. 그래도 ${who}처럼 다음 경기에서 반등해 봐요.${rec || ' 훈련으로 능력치를 올리면 경기가 한결 쉬워져요.'}`;
   }
 
+  // AI 문장에서 사람 이름 뒤에 '선수'를 붙인다 (사용자 요청 12/22: "이주하 선수", "오스틴 선수")
+  // 이름 바로 뒤 조사는 '선수'(받침 없음)에 맞게 바꾼다: 이주하는 → 이주하 선수는, 오스틴을 → 오스틴 선수를
+  const SUNSU_JOSA = { '은': '는', '는': '는', '이': '가', '가': '가', '을': '를', '를': '를', '과': '와', '와': '와',
+    '으로': '로', '로': '로', '이랑': '랑', '랑': '랑', '이나': '나', '나': '나', '이야': '야', '야': '야', '이고': '고', '이며': '며' };
+  const SUNSU_PREFIX = [['이었', '였'], ['이에요', '예요'], ['이죠', '죠'], ['이다', '다'], ['이라', '라']];
+  function addSunsu(text, names) {
+    let out = String(text == null ? '' : text);
+    for (const name of [...new Set((names || []).map(n => String(n || '').trim()))].filter(n => n.length >= 2)) {
+      const re = new RegExp(`(?<![가-힣A-Za-z])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\s*선수)([가-힣]*)`, 'g');
+      out = out.replace(re, (_, rest) => {
+        if (rest in SUNSU_JOSA) return `${name} 선수${SUNSU_JOSA[rest]}`;
+        const pre = SUNSU_PREFIX.find(([a]) => rest.startsWith(a));
+        return `${name} 선수${pre ? pre[1] + rest.slice(pre[0].length) : rest}`;
+      });
+    }
+    return out;
+  }
+
   // ---------- 은퇴·영구결번 ----------
   // 모든 능력치 경험치가 만점이면 은퇴할 수 있다 (그 뒤로도 원하는 만큼 경기 가능)
   function canRetire(state) { return Object.values(state.xp).every(x => x >= L.RULES.MAX_XP); }
@@ -433,7 +451,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, itemLocked, buyItem, useItems, ACCOUNT, newAccount, accountLevel, addAccountXp, MISSIONS, MISSION_FROM, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, itemLocked, buyItem, useItems, ACCOUNT, newAccount, accountLevel, addAccountXp, MISSIONS, MISSION_FROM, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, addSunsu, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;

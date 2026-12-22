@@ -52,7 +52,7 @@ function buildPrompt(kind, payload) {
     return {
       maxTokens: 500,
       system: `${SYSTEM_BASE} 너는 친근한 야구 해설위원이다.`,
-      user: `선수 이름: ${name} / 포지션: ${POSITIONS[state.position].name}\n오늘 시즌 ${x.no}번째 경기 ${clean(x.myTeam)} 대 ${clean(x.opp)}, 최종 스코어 ${x.us}:${x.them} (${x.resultLabel}).\n오늘 이 선수의 기록: ${L.lineSummary(payload.game)}\n${m.hook ? `가장 눈에 띈 점: ${clean(m.hook, 40)}` : '오늘은 눈에 띄는 기록이 없었다.'}\n\n오늘 경기만 보고 고른 닮은 실제 KBO 선수: ${clean(p.name)}(${clean(p.type)}). 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n오늘 기록을 근거로 왜 이 선수를 닮았는지 정확히 3문장, 전체 180자 이내로 써라. 1문장은 오늘 기록, 2문장은 그 선수의 특징이나 2026 기록과 닮은 점, 3문장은 다음 경기 응원으로 끝내라. 위 정보 외에 실제 선수나 경기에 대한 새로운 사실은 쓰지 마라.`,
+      user: `선수 이름: ${name} / 포지션: ${POSITIONS[state.position].name}\n오늘 시즌 ${x.no}번째 경기 ${clean(x.myTeam)} 대 ${clean(x.opp)}, 최종 스코어 ${x.us}:${x.them} (${x.resultLabel}).\n오늘 이 선수의 기록: ${L.lineSummary(payload.game)}\n${m.hook ? `가장 눈에 띈 점: ${clean(m.hook, 40)}` : '오늘은 눈에 띄는 기록이 없었다.'}\n\n오늘 경기만 보고 고른 닮은 실제 KBO 선수: ${clean(p.name)}(${clean(p.type)}). 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n오늘 기록을 근거로 왜 이 선수를 닮았는지 정확히 3문장, 전체 180자 이내로 써라. 1문장은 오늘 기록, 2문장은 그 선수의 특징이나 2026 기록과 닮은 점, 3문장은 다음 경기 응원으로 끝내라. 위 정보 외에 실제 선수나 경기에 대한 새로운 사실은 쓰지 마라. 사람 이름 뒤에는 항상 '선수'를 붙여 '${name} 선수', '${clean(p.name)} 선수'처럼 쓰고, 조사도 '선수'에 맞춰라(예: 선수는, 선수를).`,
     };
   }
 
@@ -63,7 +63,7 @@ function buildPrompt(kind, payload) {
     return {
       maxTokens: 600,
       system: `${SYSTEM_BASE} 너는 친근한 야구 스카우트다.`,
-      user: `${playerLine(state)}\n훈련 비율: ${STATS[stats[0]].name} ${vec[0]}%, ${STATS[stats[1]].name} ${vec[1]}%, 체력 ${vec[2]}%\n${state.mode === 'season' ? `시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)` : `개막전 성적: ${payload.state.openingGame ? L.lineSummary(payload.state.openingGame) : '없음'}`}\n\n이 선수와 가장 닮은 실제 KBO 선수로 ${clean(p.name)}(${clean(p.type)})가 뽑혔다. 그 선수의 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n왜 닮았는지 3문장, 전체 200자 이내로 설명해라. 플레이어의 훈련 비율을 근거로 들고, 위에 적힌 정보 외에 실제 선수에 대한 새로운 사실은 쓰지 마라. 마지막 문장은 격려로 끝내라.`,
+      user: `${playerLine(state)}\n훈련 비율: ${STATS[stats[0]].name} ${vec[0]}%, ${STATS[stats[1]].name} ${vec[1]}%, 체력 ${vec[2]}%\n${state.mode === 'season' ? `시즌 전적: ${state.record.W}승 ${state.record.D}무 ${state.record.L}패 (${state.games.length}경기)` : `개막전 성적: ${payload.state.openingGame ? L.lineSummary(payload.state.openingGame) : '없음'}`}\n\n이 선수와 가장 닮은 실제 KBO 선수로 ${clean(p.name)}(${clean(p.type)})가 뽑혔다. 그 선수의 특징: ${clean(p.style, 60)}. 2026 기록: ${clean(p.record || '정보 없음', 80)}.\n\n왜 닮았는지 3문장, 전체 200자 이내로 설명해라. 플레이어의 훈련 비율을 근거로 들고, 위에 적힌 정보 외에 실제 선수에 대한 새로운 사실은 쓰지 마라. 마지막 문장은 격려로 끝내라. 사람 이름 뒤에는 항상 '선수'를 붙여 '${clean(state.name, 10)} 선수', '${clean(p.name)} 선수'처럼 쓰고, 조사도 '선수'에 맞춰라(예: 선수는, 선수를).`,
     };
   }
 

@@ -399,3 +399,11 @@ test('미션: 코치·라이벌이 섞여 나오고, AI 없을 때 문장은 4�
   const p = P.buildPrompt('mission', { state: st, mission: { ...S.makeMission('win', null, 30), from: 'rival' }, ctx: { opp: '대구 사자즈' } });
   assert.ok(p.system.includes('라이벌') && p.user.includes('4문장'));
 });
+
+test('닮은꼴 문장: 이름 뒤에 "선수"를 붙이고 조사를 맞춘다', () => {
+  const t = '오늘 이주하는 4안타를 쳤습니다. 홈런 3위 오스틴을 떠올리게 합니다. 오스틴 선수는 거포였죠. 이주하와 오스틴이었다.';
+  assert.strictEqual(S.addSunsu(t, ['이주하', '오스틴']),
+    '오늘 이주하 선수는 4안타를 쳤습니다. 홈런 3위 오스틴 선수를 떠올리게 합니다. 오스틴 선수는 거포였죠. 이주하 선수와 오스틴 선수였다.');
+  assert.strictEqual(S.addSunsu('김도영은 최고', ['김']), '김도영은 최고'); // 한 글자 이름·다른 단어 속은 건드리지 않음
+  assert.strictEqual(S.addSunsu('양의지를 닮았다', ['의지']), '양의지를 닮았다');
+});

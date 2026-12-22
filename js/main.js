@@ -564,7 +564,7 @@
     $('#next').onclick = hubScreen;
     const match = { no, myTeam: team(state.team), opp: team(opp), us: score.usRuns, them: score.themRuns, resultLabel: label };
     const ai = await GameAI.todayLook(state, game, match, look);
-    if ($('#reason')) $('#reason').textContent = ai || S.fallbackTodayReason(state, game, look);
+    if ($('#reason')) $('#reason').textContent = ai ? S.addSunsu(ai, [state.name, look.player.name]) : S.fallbackTodayReason(state, game, look);
   }
 
   // ---------- 5경기마다 시즌 리포트: AI 코치 한마디 + 닮은 KBO 선수 ----------
@@ -576,7 +576,7 @@
     reportView(report, match);
     const [coach, reason] = await Promise.all([GameAI.seasonCoach(state, report), GameAI.matchReason(state, match)]);
     report.coach = coach || S.fallbackSeasonCoach(state, report);
-    report.reason = reason || L.fallbackMatchReason(state, match);
+    report.reason = reason ? S.addSunsu(reason, [state.name, match.player.name]) : L.fallbackMatchReason(state, match);
     state.reports[state.reports.length - 1] = report; save();
     if ($('#coach')) $('#coach').textContent = report.coach;
     if ($('#reason')) $('#reason').textContent = report.reason;
@@ -601,7 +601,7 @@
         <div class="match-name">${esc(m.name || '')}</div>
         <p class="sub" style="margin:0">성향 일치도 ${m.similarity ?? '-'}%</p>
         ${m.record ? `<p style="margin:8px 0 0">${esc(m.record)}</p>` : ''}
-        <p id="reason" style="text-align:left">${report.reason ? esc(report.reason) : '스카우트가 분석하는 중...'}</p></div>
+        <p id="reason" style="text-align:left">${report.reason ? esc(S.addSunsu(report.reason, [state.name, m.name])) : '스카우트가 분석하는 중...'}</p></div>
       <button class="btn orange" id="next">메인으로</button>`);
     $('#next').onclick = hubScreen;
   }
