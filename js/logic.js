@@ -228,6 +228,7 @@
     K: 0.08,          // 스트라이크를 던지면(볼이 아니면) 먼저 삼진을 잡는 확률, 하나당 +8%p
     LATE_INNING: 5,   // 야수: 이 회부터 안 터진 아이템은 바꿀 수 있는 결과에서 꼭 발동
   };
+  const PERFECT_HIT = 0.07; // 투수가 목표 칸에 정확히 던진 공이 안타(일부는 홈런)가 되는 확률
   function startLiveGame(state, rng = Math.random) {
     const lv = state.levels, luck = { ...(state.luck || {}) };
     if (state.position === 'pitcher') {
@@ -294,8 +295,9 @@
       const { velo, control } = live.levels, l = live.line, pts = result ? result.pts : 0;
       const tiredHit = spec.tired ? 0.08 : 0;
       let ev;
-      // 목표 칸에 정확히 꽂힌 공은 안타·홈런 없이 삼진 아니면 범타 (12/22 사용자 결정, 지쳐도 같음). 능력치(구속)는 삼진 비율로
-      if (pts >= 10) ev = rng() < 0.3 + velo * 0.04 ? 'K' : 'OUT';
+      // 목표 칸에 정확히 꽂힌 공도 7%는 맞는다 (12/22 사용자 결정: 12%는 억울, 0%는 야구답지 않아서. 능력치·지침과 상관없이 같음)
+      // 나머지는 삼진 아니면 범타. 능력치(구속)는 삼진 비율로
+      if (pts >= 10) ev = rng() < PERFECT_HIT ? 'HIT' : rng() < 0.3 + velo * 0.04 ? 'K' : 'OUT';
       // 경험치가 높을수록 목표 칸을 놓쳐도 범타가 잘 나온다 (구속: 덜 맞음, 제구: 볼이어도 타자가 건드림)
       else if (pts >= 5) ev = rng() < Math.max(0.12, 0.45 - velo * 0.03) + tiredHit ? 'HIT' : rng() < 0.1 + velo * 0.02 ? 'K' : 'OUT';
       else if (pts > 0) ev = rng() < Math.max(0.18, 0.65 - velo * 0.045) + tiredHit ? 'HIT' : 'OUT';
