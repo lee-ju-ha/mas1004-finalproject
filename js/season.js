@@ -419,7 +419,7 @@
   function economyGuide(position = 'infielder') {
     return { title: '🪙 코인·미션', items: [
       `말풍선 미션을 수락해야 훈련·경기를 할 수 있어요. 성공하면 코인을 받아요.`,
-      `레벨: 훈련 한 번 +${ACCOUNT.TRAIN}, 미션 성공 +${ACCOUNT.MISSION}, 은퇴 +${ACCOUNT.RETIRE}. ${ACCOUNT.PER_LEVEL}마다 레벨이 올라요. 선수가 은퇴해도 레벨은 그대로예요.`,
+      `레벨 XP: 훈련 한 번 +${ACCOUNT.TRAIN}, 미션 성공 +${ACCOUNT.MISSION}, 은퇴 +${ACCOUNT.RETIRE}. ${ACCOUNT.PER_LEVEL} XP마다 레벨이 올라요. 은퇴하거나 새로 시작해도 레벨은 그대로예요.`,
       `골든 장비는 ${GEAR.bat.unlock}레벨, 치어리더는 ${ITEMS.cheer.unlock}레벨부터 살 수 있어요.`,
       `경기 승리 +${ECON.GAME_COINS.W} · 무승부 +${ECON.GAME_COINS.D} · 패배 +${ECON.GAME_COINS.L} 코인.`,
       `치어리더(${ECON.CHEER_PRICE}코인)는 그 경기 동안 모든 능력 +${ECON.CHEER_BOOST}단계예요.`,

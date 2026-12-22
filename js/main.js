@@ -32,7 +32,7 @@
   }
   function levelBar() {
     const a = S.accountLevel(loadAccount());
-    return `<div class="lv"><b>레벨 ${a.level}</b><div class="bar"><div style="width:${a.into / a.need * 100}%"></div></div><small class="sub">${a.into} / ${a.need}</small></div>`;
+    return `<div class="lv"><b>레벨 ${a.level}</b><div class="bar"><div style="width:${a.into / a.need * 100}%"></div></div><small class="sub">레벨 XP ${a.into} / ${a.need}</small></div>`;
   }
   const levelUpCard = t => t ? `<div class="card notice levelup" style="text-align:center"><b>${esc(t)}</b></div>` : '';
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -57,7 +57,7 @@
         <p class="sub" style="margin-bottom:10px">구단을 고르고 입단 테스트를 본 뒤 포지션을 골라요.</p>
         <button class="btn orange" id="go">구단 고르기</button>
         ${(b => b.coins ? `<p class="sub" style="margin:8px 0 0">🎁 은퇴 보상: 새 선수는 ${b.coins}코인과 치어리더 ${b.cheer}장을 들고 시작해요.</p>` : '')(S.legacyBonus(loadLegacy().pending))}
-        ${saved ? '<p class="sub" style="margin:8px 0 0">새로 시작하면 이어하던 선수는 지워져요.</p>' : ''}
+        ${saved ? '<p class="sub" style="margin:8px 0 0">새로 시작하면 이어하던 선수는 지워져요. 레벨과 레벨 XP는 그대로 이어져요.</p>' : ''}
       </div>
       <div class="row"><button class="btn ghost small" id="retiredList">영구결번</button></div>`);
     $('#retiredList').onclick = () => showRetired(saved && saved.team);
@@ -422,7 +422,7 @@
   // ---------- 훈련 미니게임 ----------
   function minigameScreen(stat) {
     const type = STATS[stat].game, level = state.levels[stat], meta = Minigames.info(type);
-    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta, `경험치 ${state.xp[stat]} / ${L.RULES.MAX_XP}`,
+    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta, `능력치 ${state.xp[stat]} / ${L.RULES.MAX_XP}`,
       `<button class="btn ghost small" id="back">다른 것 하기</button>`));
     $('#back').onclick = hubScreen;
     bindStage(type, level, (score, cleared) => finishTraining(stat, score, cleared), () => { $('#back').disabled = true; },
