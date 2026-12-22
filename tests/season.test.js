@@ -449,3 +449,25 @@ test('AI 답이 문장 중간에서 끊기면 완성된 문장까지만 쓴다 (
   const P = require('../js/prompts.js');
   assert.ok(P.buildPrompt('mission', { state: S.newCareer('주하', 'kia', 'infielder', null, 7), mission: S.makeMission('win', null, 30), ctx: {} }).maxTokens >= 1200);
 });
+
+test('아이템 발동: 아이템이 결과를 바꾼 플레이만 lastLuck에 원래 결과와 아이템 이름이 남는다 (12/22)', () => {
+  let st = S.newCareer('주하', 'kia', 'infielder', null, 7); st.coins = 300;
+  st = S.buyItem(S.buyItem(st, 'bat', 10), 'cheer', 10);
+  const setup = S.useItems(st, ['cheer', 'bat'], 10).setup;
+  assert.deepStrictEqual(setup.luckBy, { hit: 'bat', def: 'cheer' }); // 장비가 치어리더보다 먼저
+  const g = L.startLiveGame(setup, () => 0.5);
+  while (L.nextPlay(g).auto) L.applyPlay(g, null, () => 0.5);
+  assert.match(L.applyPlay(g, { kind: 'hit', pts: 5 }, () => 0), /홈런/);
+  assert.deepStrictEqual(g.lastLuck, { item: 'bat', key: 'hit', before: '안타!' });
+  L.applyPlay(g, { kind: 'hit', pts: 5 }, () => 0.99); // 보통 안타: 발동 없음
+  assert.strictEqual(g.lastLuck, null);
+  const plain = L.startLiveGame(S.matchSetup(st), () => 0.5);
+  while (L.nextPlay(plain).auto) L.applyPlay(plain, null, () => 0.5);
+  L.applyPlay(plain, { kind: 'hit', pts: 5 }, () => 0);
+  assert.strictEqual(plain.lastLuck, null); // 아이템 없으면 절대 안 뜸
+  let p = S.newCareer('주하', 'kia', 'pitcher', null, 7); p.coins = 300;
+  p = S.buyItem(p, 'rosin', 10);
+  const pg = L.startLiveGame(S.useItems(p, ['rosin'], 10).setup, () => 0.5);
+  assert.strictEqual(L.applyPlay(pg, { pts: 5 }, () => 0), '삼진!');
+  assert.deepStrictEqual(pg.lastLuck, { item: 'rosin', key: 'k', before: '딱! 안타성 타구...' });
+});

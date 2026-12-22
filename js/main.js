@@ -499,24 +499,41 @@
       $('#situ').textContent = sp ? (sp.title.endsWith(sp.label) ? sp.title : `${sp.title} · ${sp.label}`) : '경기 종료!';
     };
     const addLog = (spec, text) => { const li = document.createElement('li'); li.textContent = `${spec.title} · ${text}`; $('#plays').prepend(li); };
-    function showMsg(text, then) {
-      const nx = L.nextPlay(live);
-      $('#msgText').textContent = text;
+    // luck: 아이템이 결과를 바꾼 플레이면 원래 결과 → "○○ 발동!!!" → 바뀐 결과 순서로 짧게 보여 준다
+    function showMsg(text, then, luck) {
+      const nx = L.nextPlay(live), ov = $('#msg'), big = $('#msgText');
       $('#msgSub').textContent = `스코어 ${S.liveScoreText(board, live)} · ` + L.liveSummary(live) + (nx && nx.game !== lastGame ? `\n다음: ${nx.label} — ${Minigames.info(nx.game).rules[0]}` : '');
-      $('#msg').style.display = '';
-      setTimeout(() => { if (!cv.isConnected || finished) return; $('#msg').style.display = 'none'; then(); }, 1200);
+      const alive = () => cv.isConnected && !finished;
+      const close = () => setTimeout(() => { if (!alive()) return; ov.style.display = 'none'; ov.classList.remove('luck-on'); big.className = 'big'; then(); }, 1200);
+      ov.style.display = '';
+      if (!luck) { big.className = 'big'; big.textContent = text; return close(); }
+      const it = S.ITEMS[luck.item] || S.ITEMS.cheer;
+      big.className = 'big luck-before'; big.textContent = luck.before;
+      const sub = $('#msgSub'); sub.style.visibility = 'hidden'; // 바뀐 결과(점수)는 마지막에 보여 준다
+      setTimeout(() => {
+        if (!alive()) return;
+        ov.classList.add('luck-on'); big.className = 'big luck-pop'; big.textContent = `${it.icon} ${it.name} 발동!!!`;
+        setTimeout(() => { if (!alive()) return; ov.classList.remove('luck-on'); big.className = 'big luck-after'; big.textContent = text; sub.style.visibility = ''; head(); close(); }, 750);
+      }, 650);
     }
-    function play(spec, result) { const text = L.applyPlay(live, result); addLog(spec, text); head(); return text; }
+    function play(spec, result) {
+      const text = L.applyPlay(live, result), luck = live.lastLuck;
+      const it = luck && (S.ITEMS[luck.item] || S.ITEMS.cheer);
+      addLog(spec, luck ? `${text} (${it.icon} ${it.name} 발동)` : text);
+      if (!luck) head(); // 발동 연출 중에는 위 기록도 바뀐 결과를 미리 보여 주지 않는다
+      return { text, luck };
+    }
     function step() {
       if (!cv.isConnected || finished) return;
       if (live.done) return end();
       const spec = L.nextPlay(live); head();
-      if (spec.auto) return showMsg(play(spec, null), step);
+      if (spec.auto) { const p = play(spec, null); return showMsg(p.text, step, p.luck); }
       lastGame = spec.game;
       current = Minigames.run(spec.game, cv, spec.level, (score, results) => {
         current = null;
         if (finished || live.done) return;
-        showMsg(play(spec, (results && results[0]) || { pts: 0, kind: 'miss' }), step);
+        const p = play(spec, (results && results[0]) || { pts: 0, kind: 'miss' });
+        showMsg(p.text, step, p.luck);
       }, { rounds: 1, quick: true, board: spec.title, pro: true, slow: 0.75, scoreText: S.liveScoreText(board, live) });
     }
     function end() {
