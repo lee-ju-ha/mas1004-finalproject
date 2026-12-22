@@ -454,7 +454,7 @@ test('아이템 발동: 아이템이 결과를 바꾼 플레이만 lastLuck에 �
   let st = S.newCareer('주하', 'kia', 'infielder', null, 7); st.coins = 300;
   st = S.buyItem(S.buyItem(st, 'bat', 10), 'cheer', 10);
   const setup = S.useItems(st, ['cheer', 'bat'], 10).setup;
-  assert.deepStrictEqual(setup.luckBy, { hit: 'bat', def: 'cheer' }); // 장비가 치어리더보다 먼저
+  assert.deepStrictEqual(setup.luckItems, { hit: ['bat', 'cheer'], def: ['cheer'] }); // 장비가 치어리더보다 먼저
   const g = L.startLiveGame(setup, () => 0.5);
   while (L.nextPlay(g).auto) L.applyPlay(g, null, () => 0.5);
   assert.match(L.applyPlay(g, { kind: 'hit', pts: 5 }, () => 0), /홈런/);
@@ -470,4 +470,29 @@ test('아이템 발동: 아이템이 결과를 바꾼 플레이만 lastLuck에 �
   const pg = L.startLiveGame(S.useItems(p, ['rosin'], 10).setup, () => 0.5);
   assert.strictEqual(L.applyPlay(pg, { pts: 5 }, () => 0), '삼진!');
   assert.deepStrictEqual(pg.lastLuck, { item: 'rosin', key: 'k', before: '딱! 안타성 타구...' });
+});
+
+test('아이템 발동 보장: 후반까지 안 터진 아이템은 꼭 발동, 끝까지 못 터지면 돌려준다 (12/22)', () => {
+  let st = S.newCareer('주하', 'kia', 'infielder', null, 7); st.coins = 300;
+  st = S.buyItem(S.buyItem(st, 'bat', 10), 'cheer', 10);
+  const u = S.useItems(st, ['bat', 'cheer'], 10), g = L.startLiveGame(u.setup, () => 0.5);
+  g.timeline.forEach(t => { t.walk = false; });
+  const never = () => 0.99; // 운으로는 절대 안 터지는 주사위
+  const log = [];
+  while (!g.done) {
+    const sp = L.nextPlay(g), inn = g.timeline[g.step].inning;
+    L.applyPlay(g, sp.game === 'batting' ? { kind: 'hit', pts: 5 } : { pts: 7 }, never);
+    if (g.lastLuck) log.push([inn, g.lastLuck.item]);
+  }
+  assert.ok(log.length >= 2 && log.every(([inn]) => inn >= L.LUCK.LATE_INNING)); // 5회 전에는 운이 없으면 안 터짐
+  assert.deepStrictEqual(log.slice(0, 2).map(x => x[1]), ['bat', 'cheer']); // 아이템마다 한 번씩
+  assert.deepStrictEqual([...g.fired].sort(), ['bat', 'cheer']);
+  assert.deepStrictEqual(S.refundItems(u.state, u.setup.items, g.fired).refunded, []);
+  // 매 타석 홈런이면 바꿀 결과가 없다 → 돌려준다
+  const h = L.startLiveGame(u.setup, () => 0.5);
+  h.timeline.forEach(t => { t.walk = false; });
+  while (!h.done) { const sp = L.nextPlay(h); L.applyPlay(h, sp.game === 'batting' ? { kind: 'hr', pts: 10 } : { pts: 7 }, never); }
+  const back = S.refundItems(u.state, u.setup.items, h.fired);
+  assert.deepStrictEqual(back.refunded, ['bat', 'cheer']); // 수비도 실책 위기가 없었으니 치어리더도 돌려줌
+  assert.deepStrictEqual([back.state.items.bat, back.state.items.cheer], [u.state.items.bat + 1, u.state.items.cheer + 1]);
 });

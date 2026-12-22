@@ -226,12 +226,13 @@
     DEF_ERR_CUT: 0.5, // 한 박자 늦은 실책 확률을 하나당 절반으로
     DEF_NICE: 0.1,    // 호수비 확률 하나당 +10%p
     K: 0.08,          // 스트라이크를 던지면(볼이 아니면) 먼저 삼진을 잡는 확률, 하나당 +8%p
+    LATE_INNING: 5,   // 야수: 이 회부터 안 터진 아이템은 바꿀 수 있는 결과에서 꼭 발동
   };
   function startLiveGame(state, rng = Math.random) {
     const lv = state.levels, luck = { ...(state.luck || {}) };
     if (state.position === 'pitcher') {
       return {
-        kind: 'pitcher', levels: { ...lv }, luck, luckBy: { ...(state.luckBy || {}) }, done: false, inning: 1, outs: 0, bases: [0, 0, 0], innRuns: 0, batter: 1,
+        kind: 'pitcher', levels: { ...lv }, luck, luckItems: JSON.parse(JSON.stringify(state.luckItems || {})), fired: [], done: false, inning: 1, outs: 0, bases: [0, 0, 0], innRuns: 0, batter: 1,
         maxInnings: clamp(Math.round(3 + lv.stamina * 0.55 + (rng() * 2 - 1)), 2, 9),
         line: { innings: 0, hits: 0, runs: 0, ks: 0, bbs: 0, hrs: 0 }, events: [], log: [],
       };
@@ -242,7 +243,7 @@
     for (let i = 0; i < 3; i++) timeline.push({ inning: 2 + i * 3, kind: 'DEF', idx: i });
     timeline.sort((a, b) => a.inning - b.inning || (a.kind === 'PA' ? -1 : 1));
     return {
-      kind: 'fielder', position: state.position, defStat, levels: { ...lv }, luck, luckBy: { ...(state.luckBy || {}) }, done: false, timeline, step: 0, fouls: 0,
+      kind: 'fielder', position: state.position, defStat, levels: { ...lv }, luck, luckItems: JSON.parse(JSON.stringify(state.luckItems || {})), fired: [], done: false, timeline, step: 0, fouls: 0,
       line: { pa: 0, ab: 0, hits: 0, hr: 0, doubles: 0, rbi: 0, bb: 0, k: 0, nicePlays: 0, errors: 0 }, events: [], log: [],
     };
   }
@@ -278,7 +279,17 @@
     const luck = live.luck || {}, nHit = luck.hit || 0, nDef = luck.def || 0, nK = luck.k || 0;
     // 아이템 보너스가 실제로 결과를 바꾼 플레이만 live.lastLuck = { item, key, before }로 알린다 (화면이 '발동!!!' 연출)
     live.lastLuck = null;
-    const luckHit = (key, before) => { live.lastLuck = { item: (live.luckBy || {})[key] || null, key, before }; };
+    // 아이템마다 따로 센다: 그 확률을 올려 준 아이템 중 아직 안 터진 것(장비 먼저, 다음 치어리더)이 발동한 것으로 친다
+    const keyItems = key => ((live.luckItems || {})[key] || []);
+    const luckHit = (key, before) => {
+      const ids = keyItems(key), item = ids.find(id => !live.fired.includes(id)) || ids[0] || null;
+      if (item && !live.fired.includes(item)) live.fired.push(item);
+      live.lastLuck = { item, key, before };
+    };
+    // 발동 보장(12/22 사용자 결정): 경기 후반까지 한 번도 안 터진 아이템이 있으면, 바꿀 수 있는 다음 결과에서 무조건 발동
+    // 후반 = 야수 5회부터(타석 5·7·9회, 수비 5·8회), 투수 최대 이닝의 절반이 지난 뒤부터
+    const late = live.kind === 'pitcher' ? live.inning > live.maxInnings / 2 : live.timeline[live.step].inning >= LUCK.LATE_INNING;
+    const force = key => late && keyItems(key).some(id => !live.fired.includes(id));
     if (live.kind === 'pitcher') {
       const { velo, control } = live.levels, l = live.line, pts = result ? result.pts : 0;
       const tiredHit = spec.tired ? 0.08 : 0;
@@ -291,7 +302,7 @@
       else ev = rng() < control * 0.045 ? 'CHASE' : 'BB';
       if (ev === 'CHASE') { ev = 'OUT'; live.chase = true; }
       // 아이템: 스트라이크(볼이 아닌 공)면 안타·범타가 될 공도 삼진으로 바뀔 수 있다
-      if (nK && pts > 0 && ev !== 'K' && rng() < LUCK.K * nK) { luckHit('k', ev === 'HIT' ? '딱! 안타성 타구...' : '타자가 공을 건드린다...'); ev = 'K'; }
+      if (nK && pts > 0 && ev !== 'K' && (force('k') || rng() < LUCK.K * nK)) { luckHit('k', ev === 'HIT' ? '딱! 안타성 타구...' : '타자가 공을 건드린다...'); ev = 'K'; }
       let text;
       if (ev === 'K' || ev === 'OUT') { live.outs++; if (ev === 'K') { l.ks++; text = '삼진!'; } else if (live.chase) { live.chase = false; text = '볼이었지만 타자가 건드렸다! 범타 아웃'; } else text = '범타 처리, 아웃!'; }
       else if (ev === 'BB') { l.bbs++; live.innRuns += walk(live.bases); text = '볼넷...'; }
@@ -321,22 +332,22 @@
         if (kind === 'foul' && live.fouls < 2) { live.fouls++; return say('파울! 한 번 더'); }
         l.pa++; l.ab++;
         if (kind === 'hr') { l.hits++; l.hr++; const rbi = 1 + (rng() < 0.4 ? 1 : 0); l.rbi += rbi; live.events.push({ inning: inn, type: 'HR', rbi }); text = `홈런!! ${rbi}타점`; }
-        else if (kind === 'hit' && nHit && rng() < LUCK.HIT_TO_HR * nHit) { l.hits++; l.hr++; const rbi = 1 + (rng() < 0.4 ? 1 : 0); l.rbi += rbi; live.events.push({ inning: inn, type: 'HR', rbi }); text = `담장을 넘어갔다! 홈런!! ${rbi}타점`; luckHit('hit', '안타!'); }
+        else if (kind === 'hit' && nHit && (force('hit') || rng() < LUCK.HIT_TO_HR * nHit)) { l.hits++; l.hr++; const rbi = 1 + (rng() < 0.4 ? 1 : 0); l.rbi += rbi; live.events.push({ inning: inn, type: 'HR', rbi }); text = `담장을 넘어갔다! 홈런!! ${rbi}타점`; luckHit('hit', '안타!'); }
         else if (kind === 'hit' && (rOut = rng()) < Math.max(0.1, 0.3 - LUCK.HIT_SAVE * nHit)) { live.events.push({ inning: inn, type: 'OUT' }); text = '잘 맞았지만 야수 정면... 아웃'; }
         else if (kind === 'hit' && rng() < 0.25) { l.hits++; l.doubles++; const rbi = rng() < 0.4 ? 1 : 0; l.rbi += rbi; live.events.push({ inning: inn, type: 'DOUBLE', rbi }); text = rbi ? '2루타! 1타점' : '2루타!'; }
         else if (kind === 'hit') { l.hits++; const rbi = rng() < 0.25 ? 1 : 0; l.rbi += rbi; live.events.push({ inning: inn, type: 'HIT', rbi }); text = rbi ? '적시타! 1타점' : '안타!'; }
         else if (kind === 'foul') { live.events.push({ inning: inn, type: 'OUT' }); text = '파울 끝에 뜬공 아웃'; }
-        else if (nHit && rng() < LUCK.MISS_TO_HIT * nHit) { l.hits++; live.events.push({ inning: inn, type: 'HIT', rbi: 0 }); text = '빗맞았지만 코스가 좋았다! 안타'; luckHit('hit', kind === 'looking' ? '루킹 삼진...' : '헛스윙 삼진...'); }
+        else if (nHit && (force('hit') || rng() < LUCK.MISS_TO_HIT * nHit)) { l.hits++; live.events.push({ inning: inn, type: 'HIT', rbi: 0 }); text = '빗맞았지만 코스가 좋았다! 안타'; luckHit('hit', kind === 'looking' ? '루킹 삼진...' : '헛스윙 삼진...'); }
         else { l.k++; live.events.push({ inning: inn, type: 'K' }); text = kind === 'looking' ? '루킹 삼진' : '헛스윙 삼진'; }
         if (kind === 'hit' && nHit && !live.lastLuck && rOut >= Math.max(0.1, 0.3 - LUCK.HIT_SAVE * nHit) && rOut < 0.3) luckHit('hit', '잘 맞았지만 야수 정면...');
       }
       live.fouls = 0;
     } else {
       const pts = result ? result.pts : 0, def = live.levels[live.defStat];
-      if (pts <= 0 && nDef && rng() < LUCK.DEF_SAVE * nDef) { live.events.push({ inning: inn, type: 'ROUTINE', stat: live.defStat }); text = '놓칠 뻔했지만 글러브 끝에 걸렸다! 아웃'; luckHit('def', '실책... 공을 놓쳤다'); }
+      if (pts <= 0 && nDef && (force('def') || rng() < LUCK.DEF_SAVE * nDef)) { live.events.push({ inning: inn, type: 'ROUTINE', stat: live.defStat }); text = '놓칠 뻔했지만 글러브 끝에 걸렸다! 아웃'; luckHit('def', '실책... 공을 놓쳤다'); }
       else if (pts <= 0) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '실책... 공을 놓쳤다'; }
-      else if (pts < 10 && (rErr = rng()) < (0.35 - def * 0.02) * Math.pow(LUCK.DEF_ERR_CUT, nDef)) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '한 박자 늦었다... 실책'; }
-      else if (pts >= 10 && (rNice = rng()) < 0.4 + def * 0.05 + LUCK.DEF_NICE * nDef) { l.nicePlays++; live.events.push({ inning: inn, type: 'NICE_PLAY', stat: live.defStat }); text = '호수비!!'; if (rNice >= 0.4 + def * 0.05) luckHit('def', '평범한 수비...'); }
+      else if (pts < 10 && (rErr = rng()) < (force('def') ? 0 : (0.35 - def * 0.02) * Math.pow(LUCK.DEF_ERR_CUT, nDef))) { l.errors++; live.events.push({ inning: inn, type: 'ERROR', stat: live.defStat }); text = '한 박자 늦었다... 실책'; }
+      else if (pts >= 10 && (rNice = rng()) < (nDef && force('def') ? 2 : 0.4 + def * 0.05 + LUCK.DEF_NICE * nDef)) { l.nicePlays++; live.events.push({ inning: inn, type: 'NICE_PLAY', stat: live.defStat }); text = '호수비!!'; if (rNice >= 0.4 + def * 0.05) luckHit('def', '평범한 수비...'); }
       else { if (nDef && pts < 10 && rErr < 0.35 - def * 0.02) luckHit('def', '한 박자 늦었다... 실책'); live.events.push({ inning: inn, type: 'ROUTINE', stat: live.defStat }); text = '깔끔하게 처리'; }
     }
     live.step++;

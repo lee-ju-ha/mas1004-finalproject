@@ -546,17 +546,19 @@
       const coinsBefore = state.coins;
       state = S.recordGame(state, score, game);
       const mr = S.resolveMission(state, { type: 'game', game, score });
-      state = mr.state; save();
+      state = mr.state;
+      const rf = S.refundItems(state, setup.items, live.fired); state = rf.state; save(); // 한 번도 못 터진 아이템은 돌려줌
+      const refund = rf.refunded.length ? `${rf.refunded.map(id => `${S.ITEMS[id].icon} ${S.ITEMS[id].name}`).join(', ')}${(n => /[가-힣]/.test(n) && (n.charCodeAt(0) - 0xac00) % 28 ? '을' : '를')(S.ITEMS[rf.refunded[rf.refunded.length - 1]].name.slice(-1))} 쓸 일이 없었어요. 돌려드릴게요!` : '';
       const up = mr.outcome && mr.outcome.success ? gainXp(S.ACCOUNT.MISSION) : '';
       leagueApi({ team: state.team, opponent: opp, result: score.result, us: score.usRuns, them: score.themRuns });
-      resultScreen(game, score, opp, mr.outcome, state.coins - coinsBefore, up);
+      resultScreen(game, score, opp, mr.outcome, state.coins - coinsBefore, up, refund);
     }
     head();
     $('#start').onclick = () => { $('#ov').remove(); step(); };
   }
 
   // ---------- 경기 후: 이닝별 점수판 + 오늘의 닮은꼴 KBO 선수(AI 이유) ----------
-  async function resultScreen(game, score, opp, outcome, coinGain, up) {
+  async function resultScreen(game, score, opp, outcome, coinGain, up, refund) {
     const n = score.us.length, cols = Array.from({ length: n }, (_, i) => i + 1), no = state.games.length;
     const row = (name, arr, total, me) => `<tr${me ? ' class="me"' : ''}><th>${name}</th>${arr.map(r => `<td>${r}</td>`).join('')}<td class="r">${total}</td></tr>`;
     const label = S.RESULT_LABEL[score.result];
@@ -568,7 +570,7 @@
         <p style="font-size:24px;margin:0">${score.usRuns} : ${score.themRuns}</p>
         ${coinGain ? `<p class="coin" style="margin:6px 0 0">+${coinGain}코인 (보유 ${state.coins})</p>` : ''}
       </div>
-      ${missionCard(outcome)}${levelUpCard(up)}
+      ${missionCard(outcome)}${levelUpCard(up)}${refund ? `<div class="card notice" style="text-align:center">${esc(refund)}</div>` : ''}
       <div class="card" style="overflow-x:auto"><table class="linescore">
         <tr><th></th>${cols.map(c => `<th>${c}</th>`).join('')}<th class="r">R</th></tr>
         ${row(team(opp), score.them, score.themRuns, false)}

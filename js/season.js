@@ -329,7 +329,7 @@
   }
   // 고른 물건을 1개씩 쓰고, 경기 능력을 올린 setup을 돌려준다 (최대 레벨에서 멈춤)
   function useItems(state, ids, level = 1) {
-    const s = migrate(clone(state)), setup = { ...matchSetup(s), luck: {}, luckBy: {} }, used = [];
+    const s = migrate(clone(state)), setup = { ...matchSetup(s), luck: {}, luckItems: {} }, used = [];
     for (const id of new Set(ids || [])) {
       const it = ITEMS[id];
       if (!it || !it.for(s.position) || s.items[id] < 1 || itemLocked(id, level)) throw new Error('cannot use ' + id);
@@ -337,12 +337,20 @@
       for (const st of it.stats(s.position)) if (st in setup.levels) setup.levels[st] = Math.min(L.RULES.MAX_LEVEL, setup.levels[st] + it.boost);
       for (const k of it.luck(s.position)) {
         setup.luck[k] = (setup.luck[k] || 0) + 1;
-        // 발동 연출에 띄울 이름: 장비가 있으면 장비(더 구체적), 없으면 치어리더. 투수 장비 둘이면 먼저 고른 것
-        if (!setup.luckBy[k] || (setup.luckBy[k] === 'cheer' && id !== 'cheer')) setup.luckBy[k] = id;
+        // 그 확률을 올려 준 아이템 목록 (발동 연출·보장·환불용). 장비가 치어리더보다 앞
+        const list = setup.luckItems[k] = setup.luckItems[k] || [];
+        if (id === 'cheer') list.push(id); else list.splice(list.indexOf('cheer') < 0 ? list.length : list.indexOf('cheer'), 0, id);
       }
     }
     setup.items = used;
     return { state: s, setup };
+  }
+
+  // 경기 내내 한 번도 발동하지 못한 아이템은 돌려준다 (12/22 사용자 결정). fired: 발동한 아이템 id들
+  function refundItems(state, used, fired) {
+    const s = migrate(clone(state)), back = (used || []).filter(id => !(fired || []).includes(id) && id in s.items);
+    for (const id of back) s.items[id]++;
+    return { state: s, refunded: back };
   }
 
   // ---------- 계정 레벨 (12/13): 선수가 은퇴해도 이어짐. 훈련으로만 쌓이고 경기는 코인만 준다 ----------
@@ -461,7 +469,7 @@
   const RESULT_LABEL = { W: '승리', D: '무승부', L: '패배' };
 
   const Season = { TEAMS, teamById, PRACTICE_ORDER, STAMINA_LEVEL, INNINGS, MAX_INNINGS, RESULT_LABEL,
-    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, itemLocked, buyItem, useItems, ACCOUNT, newAccount, accountLevel, addAccountXp, MISSIONS, MISSION_FROM, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, addSunsu, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
+    REPORT_EVERY, ratingLabel, newCareer, ECON, GEAR, ITEMS, gearFor, itemsFor, itemLocked, buyItem, useItems, refundItems, ACCOUNT, newAccount, accountLevel, addAccountXp, MISSIONS, MISSION_FROM, migrate, legacyBonus, applyLegacy, pickMission, makeMission, resolveMission, acceptMission, fallbackMission, economyGuide, recordBest, train, matchSetup, todayMatch, fallbackTodayReason, addSunsu, recordGame, rateStat, canRetire, badName, careerEntry, takenNumbers, reportDue, seasonReport, addReport, fallbackSeasonCoach,
     TEAM_COLORS, pickOpponent, recommend, standings, playerFrom, teamScore, newBoard, syncBoard, liveScore, liveScoreText, finishBoard, newRecord, addResult, recordText, winRate };
   if (typeof module !== 'undefined' && module.exports) module.exports = Season;
   else root.Season = Season;
