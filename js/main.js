@@ -113,10 +113,8 @@
       <h2>입단 테스트</h2>
       <div class="card"><p style="margin-top:0">${team(myTeam)} 입단 테스트! 훈련 미니게임 ${L.TRYOUT_ORDER.length}종을 모두 해 보고, 나에게 맞는 포지션을 골라요.</p>
         <p class="sub">${L.TRYOUT_ORDER.map(s => STATS[s].training).join(' → ')}</p>
-        <div class="row"><button class="btn orange" id="go">입단 테스트 시작!</button>
-          <button class="btn ghost small" id="skipAll">건너뛰고 포지션 바로 고르기</button></div></div>`);
+        <div class="row"><button class="btn orange" id="go">입단 테스트 시작!</button></div></div>`);
     $('#go').onclick = () => tryoutScreen(name, myTeam, 0, {});
-    $('#skipAll').onclick = () => positionScreen(name, myTeam, null);
   }
 
   // ---------- 미니게임 화면 공통: 캔버스 + 시작 버튼(규칙 안내) ----------
@@ -152,9 +150,7 @@
     teamColor(myTeam);
     const stat = L.TRYOUT_ORDER[i], type = STATS[stat].game, meta = Minigames.info(type);
     const done = score => tryoutResult(name, myTeam, i, { ...scores, [stat]: score });
-    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta, `입단 테스트 ${i + 1} / ${L.TRYOUT_ORDER.length}`,
-      `<button class="btn ghost small" id="skip" title="발표·테스트용">건너뛰기 (35점 처리)</button>`));
-    $('#skip').onclick = () => done(35);
+    render(stageHtml(`${STATS[stat].icon} ${meta.title}`, meta, `입단 테스트 ${i + 1} / ${L.TRYOUT_ORDER.length}`, ''));
     bindStage(type, 1, done);
   }
   function tryoutResult(name, myTeam, i, scores) {
